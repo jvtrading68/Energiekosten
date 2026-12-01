@@ -78,6 +78,12 @@ button{font:inherit;cursor:pointer}
 .btn.ghost.confirm{color:var(--bad);border-color:var(--bad)}
 .msg{min-height:1.4em;font-size:14px}
 .msg.ok{color:var(--good)}.msg.err{color:var(--bad)}
+.bnote{gap:10px}
+.bnote.warn{border-color:var(--strom)}
+.bnote.ok{padding:10px 14px}
+.bnote .t{margin:0;font-size:14px}
+.bnote.ok .t{color:var(--muted);font-size:13px}
+.bnote b{font-weight:600}
 .banner{border:1px solid var(--bad);color:var(--bad);border-radius:10px;padding:10px 12px;font-size:14px}
 /* Einträge */
 .entries{display:flex;flex-direction:column}
@@ -146,6 +152,10 @@ nav button[aria-current="page"]{color:var(--accent);background:var(--field)}
 
   <section id="view-erfassen" class="view">
     <div class="app">
+      <div class="card bnote" id="bnote" hidden>
+        <p class="t" id="bnoteText"></p>
+        <button class="btn" id="bnoteBtn" type="button">Sicherung speichern</button>
+      </div>
       <div class="card">
         <div class="field">
           <label for="period">Monat</label>
@@ -349,7 +359,7 @@ async function save(){
   var p=parseId(period);
   data.year=p[0];data.month=p[1];data.note=$("#f-note").value.trim();data.updatedAt=Date.now();
   var btn=$("#save");btn.disabled=true;setMsg("");
-  try{await coll.doc(period).set(data);setMsg("Gespeichert: "+lbl(period),"ok")}
+  try{await coll.doc(period).set(data);setMsg("Gespeichert: "+lbl(period)+". Bitte jetzt die Sicherung erneuern (Hinweis oben).","ok");setTimeout(function(){var n=$("#bnote");if(n&&!n.hidden)n.scrollIntoView({behavior:"smooth",block:"start"})},350)}
   catch(e){setMsg("Speichern hat nicht geklappt ("+(e&&e.code?e.code:"Fehler")+"). Bitte noch einmal versuchen.","err")}
   btn.disabled=false;
 }
@@ -482,11 +492,32 @@ async function exportXlsx(){
 }
 $("#export").addEventListener("click",exportXlsx);
 /* ---------- Sicherung (JSON) ---------- */
+var KEY_CHANGED="energiekosten.changed.v1",KEY_BACKUP="energiekosten.backup.v1";
+function lsGet(k){try{var v=localStorage.getItem(k);return v?+v:null}catch(e){return null}}
+function markBackup(){try{localStorage.setItem(KEY_BACKUP,String(Date.now()+1))}catch(e){}renderBackupNote()}
+function fmtWhen(t){return new Date(t).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"})}
+function renderBackupNote(){
+  var box=$("#bnote"),txt=$("#bnoteText"),btn=$("#bnoteBtn");
+  if(!box)return;
+  if(!ids().length){box.hidden=true;return}
+  var changed=lsGet(KEY_CHANGED),backup=lsGet(KEY_BACKUP);
+  box.hidden=false;
+  if(backup==null){
+    box.className="card bnote warn";btn.hidden=false;
+    txt.innerHTML="<b>Noch keine Sicherung.</b> Die Zählerstände liegen nur in diesem Browser. Speichere eine Sicherung und lege die Datei auf deinem PC oder in OneDrive im Ordner „Energiekosten“ ab.";
+  }else if(changed!=null&&changed>backup){
+    box.className="card bnote warn";btn.hidden=false;
+    txt.innerHTML="<b>Sicherung erneuern.</b> Seit der letzten Sicherung ("+fmtWhen(backup)+") hast du Einträge geändert. Speichere eine neue Datei und lege sie auf deinem PC oder in OneDrive im Ordner „Energiekosten“ ab.";
+  }else{
+    box.className="card bnote ok";btn.hidden=true;
+    txt.textContent="Alles gesichert. Letzte Sicherung: "+fmtWhen(backup)+".";
+  }
+}
 function exMsg(t,cls){var o=$("#exmsg");o.className="msg"+(cls?" "+cls:"");o.textContent=t}
 async function backupJson(){
   var stamp=new Date().toISOString().slice(0,10);
   var data=JSON.stringify({app:"energiekosten",version:1,exportedAt:stamp,readings:readings},null,1);
-  try{await downloads.save({filename:"energiekosten-sicherung-"+stamp+".json",data:new Blob([data],{type:"application/json"})});exMsg("Sicherung gespeichert.","ok")}
+  try{await downloads.save({filename:"energiekosten-sicherung-"+stamp+".json",data:new Blob([data],{type:"application/json"})});markBackup();exMsg("Sicherung gespeichert. Lege die Datei jetzt auf deinem PC oder in OneDrive im Ordner „Energiekosten“ ab.","ok")}
   catch(e){exMsg("Die Sicherung hat nicht geklappt.","err")}
 }
 async function importJson(file){
@@ -502,11 +533,12 @@ async function importJson(file){
       FIELDS.forEach(function(f){var v=r[f.k];o[f.k]=(typeof v==="number"&&isFinite(v))?v:null;if(o[f.k]!=null)any=true});
       if(any){await coll.doc(id).set(o);n++}
     }
-    exMsg(n+" Monate geladen. Vorhandene Monate wurden überschrieben.","ok");
+    markBackup();exMsg(n+" Monate geladen. Vorhandene Monate wurden überschrieben.","ok");
   }catch(e){exMsg("Die Datei konnte nicht gelesen werden. Wähle eine Sicherung aus dieser App.","err")}
   $("#import").value="";
 }
 $("#backup").addEventListener("click",backupJson);
+$("#bnoteBtn").addEventListener("click",backupJson);
 $("#import").addEventListener("change",function(e){importJson(e.target.files[0])});
 
 /* ---------- Lokaler Speicher (localStorage) ---------- */
@@ -517,7 +549,7 @@ function localDb(){
   function snap(){var m=load();return {docs:Object.keys(m).sort().map(function(id){return {id:id,data:function(){return m[id]}}}),size:Object.keys(m).length,metadata:{fromCache:false}}}
   function notify(){subs.forEach(function(f){f(snap())})}
   window.addEventListener("storage",function(e){if(e.key===KEY)notify()});
-  async function write(id,d){var m=load();if(d===null)delete m[id];else m[id]=d;var ok=persist(m);notify();if(!ok)throw {code:"Speicher voll oder gesperrt"}}
+  async function write(id,d){try{localStorage.setItem(KEY_CHANGED,String(Date.now()))}catch(e){}var m=load();if(d===null)delete m[id];else m[id]=d;var ok=persist(m);notify();if(!ok)throw {code:"Speicher voll oder gesperrt"}}
   return {collection:function(){return {
     onSnapshot:function(next){subs.push(next);setTimeout(function(){next(snap())},0);return function(){}},
     doc:function(id){return {set:function(d){return write(id,d)},delete:function(){return write(id,null)}}}
@@ -534,7 +566,7 @@ function showTab(){
 function onData(){
   if(!formInit){formInit=true;period=nextOpenId();buildPeriods();populate()}
   else{buildPeriods();var wasHidden=$("#del").hidden;$("#del").hidden=!readings[period];$("#save").textContent=readings[period]?"Änderungen speichern":"Speichern";updateHints()}
-  renderEntries();renderViews();
+  renderEntries();renderViews();renderBackupNote();
 }
 function banner(t){var b=$("#banner");b.textContent=t;b.hidden=!t}
 function disableForm(){["#save","#del"].forEach(function(s){$(s).disabled=true});document.querySelectorAll("#view-erfassen input,#period").forEach(function(e){e.disabled=true})}
