@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Energiekosten</title>
+<meta name="theme-color" content="#0E6B5D">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Energiekosten">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Instrument+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+html{color-scheme:light;padding-top:env(safe-area-inset-top,0px);-webkit-text-size-adjust:100%}
+body{margin:0}
+[hidden]{display:none!important}
+/* Layout: eine Spalte fürs Handy, Erfassen zuerst, darunter Auswertungen; feste Tab-Leiste unten.
+   Tokens: Zählerstand-Ästhetik (Mono-Ziffern), Strom = Bernstein, Wasser = Blau, UI-Akzent = Petrol. */
+:root{
+  --bg:#F2F5F4; --surface:#FFFFFF; --ink:#16201F; --muted:#5B6866; --line:#DAE1DF; --field:#F7F9F8;
+  --accent:#0E6B5D; --on-accent:#FFFFFF;
+  --strom:#B8730A; --wasser:#2B6CB0; --prev:#B9C3C1;
+  --good:#2F7D4F; --bad:#B3392F;
+  --f-display:"Bricolage Grotesque","Trebuchet MS",sans-serif;
+  --f-body:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0F1615; --surface:#182120; --ink:#E7EFED; --muted:#98A7A4; --line:#2A3634; --field:#121A19;
+    --accent:#3FB8A3; --on-accent:#06201B;
+    --strom:#E3A23A; --wasser:#6BA6E6; --prev:#4A5755;
+    --good:#6CC48F; --bad:#F08A7E; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0F1615; --surface:#182120; --ink:#E7EFED; --muted:#98A7A4; --line:#2A3634; --field:#121A19;
+  --accent:#3FB8A3; --on-accent:#06201B;
+  --strom:#E3A23A; --wasser:#6BA6E6; --prev:#4A5755;
+  --good:#6CC48F; --bad:#F08A7E; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:20px 96px}
+.app{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+h1,h2,h3{font-family:var(--f-display);margin:0;text-wrap:balance;letter-spacing:-.01em}
+h1{font-size:30px;line-height:1.1}
+.brand{display:flex;align-items:center;gap:14px}
+.brand>div{min-width:0}
+.logo{width:56px;height:56px;flex:none;border-radius:13px}
+h2{font-size:19px}
+.sub{color:var(--muted);margin:4px 0 0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:14px}
+.view[hidden]{display:none!important}
+label,.lbl{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+select,input{font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:10px;min-width:0;width:100%}
+select{height:48px;padding:0 12px;font-weight:500}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.group{display:flex;flex-direction:column;gap:14px}
+.group>.lbl{display:flex;align-items:center;gap:8px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.dot.s{background:var(--strom)}.dot.w{background:var(--wasser)}
+.field{display:flex;flex-direction:column;gap:6px}
+.inwrap{position:relative}
+.inwrap input{height:56px;padding:0 64px 0 14px;font-family:var(--f-mono);font-size:24px;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.inwrap .unit{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-family:var(--f-mono);font-size:14px;color:var(--muted);pointer-events:none}
+.hint{font-size:13px;color:var(--muted);min-height:1.45em;display:flex;flex-wrap:wrap;gap:2px 10px}
+.hint b{font-family:var(--f-mono);font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums}
+.up{color:var(--bad)}.down{color:var(--good)}
+.warn{color:var(--bad)}
+input.note{height:48px;padding:0 12px;font-size:15px}
+button{font:inherit;cursor:pointer}
+.btn{height:52px;border-radius:12px;border:0;background:var(--accent);color:var(--on-accent);font-weight:600;font-size:16px;width:100%}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--muted);border:1px solid var(--line);height:44px;font-size:14px;font-weight:500}
+.btn.ghost.confirm{color:var(--bad);border-color:var(--bad)}
+.msg{min-height:1.4em;font-size:14px}
+.msg.ok{color:var(--good)}.msg.err{color:var(--bad)}
+.banner{border:1px solid var(--bad);color:var(--bad);border-radius:10px;padding:10px 12px;font-size:14px}
+/* Einträge */
+.entries{display:flex;flex-direction:column}
+.entry{display:flex;flex-direction:column;gap:3px;padding:12px 0;border-top:1px solid var(--line);background:none;border-left:0;border-right:0;border-bottom:0;text-align:left;color:var(--ink);width:100%}
+.entry:first-child{border-top:0}
+.entry .top{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.entry .m{font-weight:600}
+.entry .edit{font-size:12px;color:var(--accent);font-weight:600}
+.entry .raw,.entry .use{font-family:var(--f-mono);font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.entry .use{color:var(--ink)}
+.entry .nt{font-size:12.5px;color:var(--muted);font-style:italic}
+.empty{color:var(--muted);padding:6px 0}
+/* Auswertung */
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:500}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.row select{width:auto;min-width:96px;height:40px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.tile .v{font-family:var(--f-mono);font-size:26px;font-weight:500;font-variant-numeric:tabular-nums;line-height:1.15;overflow-wrap:anywhere}
+.tile .v small{font-size:13px;color:var(--muted)}
+.tile .d{font-size:13px;color:var(--muted)}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+svg.chart{width:100%;height:auto;display:block}
+svg.chart text{fill:var(--muted);font-family:var(--f-mono);font-size:10px}
+svg.chart .grid{stroke:var(--line);stroke-width:1}
+.bar-prev{fill:var(--prev)}
+.v-strom .bar-cur{fill:var(--strom)}.v-wasser .bar-cur{fill:var(--wasser)}
+.v-strom .leg-cur{background:var(--strom)}.v-wasser .leg-cur{background:var(--wasser)}
+.leg-prev{background:var(--prev)}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:right;padding:0 0 8px}
+th:first-child,td:first-child{text-align:left}
+td{padding:9px 0;border-top:1px solid var(--line);text-align:right;font-family:var(--f-mono);font-size:14px;vertical-align:top}
+td:first-child{font-family:var(--f-body);font-weight:500}
+td.na{color:var(--muted)}
+td .note{display:block;font-family:var(--f-body);font-weight:400;font-size:12px;color:var(--muted);font-style:italic;max-width:11em}
+tr.sum td{font-weight:600;border-top:2px solid var(--ink)}
+.cur-col{font-weight:500}
+.foot{font-size:12.5px;color:var(--muted)}
+/* Tab-Leiste */
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);display:flex;justify-content:center;
+  padding:6px max(16px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));z-index:5}
+nav .in{display:flex;gap:6px;width:100%;max-width:560px}
+nav button{flex:1;border:0;background:none;color:var(--muted);height:54px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:600}
+nav button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav button[aria-current="page"]{color:var(--accent);background:var(--field)}
+@media (prefers-reduced-motion:no-preference){button{transition:background .15s,color .15s}}
+.filebtn{display:flex;align-items:center;justify-content:center;cursor:pointer}
+</style></head><body>
+
+
+<div class="app">
+  <header class="brand">
+    <svg class="logo" viewBox="0 0 1024 1024" role="img" aria-label="Energiekosten Logo"><rect width="1024" height="1024" rx="228" fill="#0E6B5D"/><circle cx="512" cy="512" r="380" fill="#F2F5F4"/><path d="M448 262 L292 546 L404 546 L368 724 L540 432 L424 432 Z" fill="#D98E0B" stroke="#D98E0B" stroke-width="18" stroke-linejoin="round"/><path d="M644 302 C644 302 546 420 546 526 A98 98 0 0 0 742 526 C742 420 644 302 644 302 Z" fill="#2B6CB0" stroke="#2B6CB0" stroke-width="10" stroke-linejoin="round"/></svg>
+    <div>
+      <h1>Energiekosten</h1>
+      <p class="sub">Zählerstände erfassen, Verbrauch vergleichen.</p>
+    </div>
+  </header>
+
+  <div id="banner" class="banner" hidden></div>
+
+  <section id="view-erfassen" class="view">
+    <div class="app">
+      <div class="card">
+        <div class="field">
+          <label for="period">Monat</label>
+          <select id="period"></select>
+          <div class="hint" id="periodHint">Stand zum Monatsende, also beim Ablesen um den Monatswechsel.</div>
+        </div>
+
+        <div class="group">
+          <div class="lbl"><span class="dot s"></span>Strom</div>
+          <div class="field">
+            <label for="f-normal">Normal</label>
+            <div class="inwrap"><input id="f-normal" inputmode="decimal" autocomplete="off" placeholder="0"><span class="unit">kWh</span></div>
+            <div class="hint" id="h-normal"></div>
+          </div>
+          <div class="field">
+            <label for="f-ht">HT</label>
+            <div class="inwrap"><input id="f-ht" inputmode="decimal" autocomplete="off" placeholder="0"><span class="unit">kWh</span></div>
+            <div class="hint" id="h-ht"></div>
+          </div>
+          <div class="field">
+            <label for="f-nt">NT</label>
+            <div class="inwrap"><input id="f-nt" inputmode="decimal" autocomplete="off" placeholder="0"><span class="unit">kWh</span></div>
+            <div class="hint" id="h-nt"></div>
+          </div>
+        </div>
+
+        <div class="group">
+          <div class="lbl"><span class="dot w"></span>Wasser</div>
+          <div class="field">
+            <label for="f-wasser">Zählerstand</label>
+            <div class="inwrap"><input id="f-wasser" inputmode="decimal" autocomplete="off" placeholder="0"><span class="unit">m³</span></div>
+            <div class="hint" id="h-wasser"></div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="f-note">Notiz (optional)</label>
+          <input id="f-note" class="note" type="text" autocomplete="off" placeholder="z. B. Heizung auf Dachboden, Auto geladen">
+        </div>
+
+        <button class="btn" id="save" type="button">Speichern</button>
+        <button class="btn ghost" id="del" type="button" hidden>Eintrag löschen</button>
+        <div class="msg" id="msg" role="status" aria-live="polite"></div>
+      </div>
+
+      <div class="card">
+        <h2>Bisherige Einträge</h2>
+        <div class="entries" id="entries"><div class="empty">Zählerstände werden geladen …</div></div>
+      </div>
+
+      <div class="card" id="exportCard">
+        <h2>Export und Sicherung</h2>
+        <p class="sub" style="margin:0">Die Zählerstände liegen nur in diesem Browser auf diesem Gerät. Mach ab und zu eine Sicherung.</p>
+        <button class="btn ghost" id="export" type="button">Als Excel speichern</button>
+        <button class="btn ghost" id="backup" type="button">Sicherung speichern (JSON)</button>
+        <label class="btn ghost filebtn" for="import">Sicherung laden<input id="import" type="file" accept=".json,application/json" hidden></label>
+        <div class="msg" id="exmsg" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-strom" class="view v-strom" hidden></section>
+  <section id="view-wasser" class="view v-wasser" hidden></section>
+</div>
+
+<nav aria-label="Bereiche"><div class="in">
+  <button type="button" data-tab="erfassen"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>Erfassen</button>
+  <button type="button" data-tab="strom"><svg viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6l1-7z"/></svg>Strom</button>
+  <button type="button" data-tab="wasser"><svg viewBox="0 0 24 24"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z"/></svg>Wasser</button>
+</div></nav>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+(function(){
+"use strict";
+var MONTHS=["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
+var MS=["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];
+var FIELDS=[{k:"normal",unit:"kWh"},{k:"ht",unit:"kWh"},{k:"nt",unit:"kWh"},{k:"wasser",unit:"m³"}];
+var UNIT={normal:"kWh",ht:"kWh",nt:"kWh",sum:"kWh",wasser:"m³"};
+/* Verbrauch pro Monat aus den bisherigen Auswertungen (Strom 2024/2025, Wasser 2025 und 2008-2014) */
+var HIST={
+  normal:{2024:[579,448,481,370,427,400,357,458,386,472,449,511],2025:[471,415,411,419,370,365,378,376,409,508,422,552]},
+  ht:{2024:[649,439,456,244,141,113,95,97,145,266,455,538],2025:[662,556,332,221,150,106,101,106,152,293,458,519]},
+  nt:{2024:[326,252,308,194,123,87,57,56,99,165,262,295],2025:[328,326,271,205,152,71,64,75,93,195,257,284]},
+  wasser:{
+    2025:[10,10,9,14,18,20,18,19,10,10,7,10],
+    2014:[12.4,9.1,10.1,14.4,11.4,27.3,11.4,6.6,6.6,11.7,9.9,8.5],
+    2013:[8.1,9.1,7,12.7,9.3,79.3,20.3,41.4,10.7,8.4,7.2,10.5],
+    2012:[5.5,6.4,7.3,8.5,14,6.4,11.4,23.8,16.6,8.3,8,8.4],
+    2011:[8.8,7.5,11.6,23.4,39.7,7.7,10.1,6.5,9.3,7.4,11,5.3],
+    2010:[8,9.1,8.6,17.3,10,18.2,18.1,7.7,8,7.8,8.3,7.4],
+    2009:[7.4,5.4,5.4,7.8,11.7,13,10.7,15.3,10.3,9,8.1,8.6],
+    2008:[7.9,7.9,7.9,6.8,28.9,19.1,19.1,5.5,6.3,5.8,5.4,5.6]
+  }
+};
+var VIEWS={
+  strom:{title:"Stromverbrauch",metrics:[["normal","Normal"],["ht","HT"],["nt","NT"],["sum","HT + NT"]],dig:0},
+  wasser:{title:"Wasserverbrauch",metrics:[["wasser","Wasser"]],dig:1}
+};
+var $=function(s){return document.querySelector(s)};
+var db=null,coll=null,loaded=false,formInit=false,readings={},period=null,delArmed=null;
+var vstate={strom:{metric:"normal",year:null},wasser:{metric:"wasser",year:null}};
+
+function rid(y,m){return y+"-"+(m<10?"0":"")+m}
+function parseId(id){var p=id.split("-");return [+p[0],+p[1]]}
+function prevYM(y,m){return m===1?[y-1,12]:[y,m-1]}
+function nextYM(y,m){return m===12?[y+1,1]:[y,m+1]}
+function lbl(id){var p=parseId(id);return MONTHS[p[1]-1]+" "+p[0]}
+function rnd(x){return Math.round(x*100)/100}
+function fmt(n,d){if(n==null||isNaN(n))return "–";return n.toLocaleString("de-DE",{minimumFractionDigits:0,maximumFractionDigits:d==null?0:d})}
+function fmtPct(p){var s=(p*100).toLocaleString("de-DE",{maximumFractionDigits:1});return (p>0?"+":"")+s+" %"}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function delta(cur,prev){
+  if(cur==null||prev==null||prev===0)return "";
+  var p=(cur-prev)/prev,cls=p>0?"up":(p<0?"down":"");
+  return '<span class="'+cls+'">'+(p>0?"▲":(p<0?"▼":"●"))+" "+fmtPct(p)+"</span>";
+}
+
+function reading(y,m,k){var r=readings[rid(y,m)];var v=r?r[k]:null;return typeof v==="number"?v:null}
+function consRead(k,y,m){
+  var pm=prevYM(y,m),c=reading(y,m,k),p=reading(pm[0],pm[1],k);
+  return (c!=null&&p!=null)?rnd(c-p):null;
+}
+function cons(k,y,m){
+  if(k==="sum"){var a=cons("ht",y,m),b=cons("nt",y,m);return (a==null||b==null)?null:rnd(a+b)}
+  var c=consRead(k,y,m);if(c!=null)return c;
+  var h=HIST[k]&&HIST[k][y];return h?h[m-1]:null;
+}
+function allYears(k){
+  var set={},base=k==="sum"?"ht":k;
+  Object.keys(HIST[base]||{}).forEach(function(y){set[y]=1});
+  Object.keys(readings).forEach(function(id){set[parseId(id)[0]]=1});
+  return Object.keys(set).map(Number).sort(function(a,b){return b-a});
+}
+function avgFor(k,y,m){
+  var s=0,n=0;
+  allYears(k).forEach(function(yy){if(yy===y)return;var v=cons(k,yy,m);if(v!=null){s+=v;n++}});
+  return n?s/n:null;
+}
+
+/* ---------- Erfassen ---------- */
+function ids(){return Object.keys(readings).sort()}
+function nextOpenId(){
+  var list=ids().filter(function(id){var r=readings[id];return FIELDS.some(function(f){return typeof r[f.k]==="number"})});
+  if(list.length){var p=parseId(list[list.length-1]);var n=nextYM(p[0],p[1]);return rid(n[0],n[1])}
+  var d=new Date();var pm=prevYM(d.getFullYear(),d.getMonth()+1);return rid(pm[0],pm[1]);
+}
+function buildPeriods(){
+  var sel=$("#period"),cur=period,end=nextOpenId();
+  if(cur&&cur>end)end=cur;
+  var start="2025-12";
+  var list=[],p=parseId(start),e=parseId(end),y=p[0],m=p[1];
+  while(y<e[0]||(y===e[0]&&m<=e[1])){list.push(rid(y,m));var n=nextYM(y,m);y=n[0];m=n[1]}
+  list.reverse();
+  sel.innerHTML=list.map(function(id){return '<option value="'+id+'">'+lbl(id)+(readings[id]?" ✓":"")+"</option>"}).join("");
+  if(!cur||list.indexOf(cur)<0)cur=list[0];
+  period=cur;sel.value=cur;
+}
+function populate(){
+  var r=readings[period]||{};
+  FIELDS.forEach(function(f){var v=r[f.k];$("#f-"+f.k).value=typeof v==="number"?String(v).replace(".",","):""});
+  $("#f-note").value=r.note||"";
+  $("#del").hidden=!readings[period];
+  $("#del").textContent="Eintrag löschen";$("#del").classList.remove("confirm");delArmed=null;
+  $("#save").textContent=readings[period]?"Änderungen speichern":"Speichern";
+  updateHints();
+}
+function num(s){
+  s=(s||"").trim().replace(/\s/g,"").replace(",",".");
+  if(s==="")return null;
+  var v=Number(s);return isFinite(v)?v:NaN;
+}
+function updateHints(){
+  var p=parseId(period),pm=prevYM(p[0],p[1]);
+  $("#periodHint").textContent="Stand zum Ende von "+MONTHS[p[1]-1]+", also beim Ablesen um den Monatswechsel.";
+  FIELDS.forEach(function(f){
+    var el=$("#h-"+f.k),v=num($("#f-"+f.k).value),prev=reading(pm[0],pm[1],f.k),out="";
+    if(prev==null){out='<span>Kein Stand für '+MS[pm[1]-1]+" "+pm[0]+" gespeichert.</span>"}
+    else{
+      out='<span>Vormonat <b>'+fmt(prev,2)+"</b></span>";
+      if(v!=null&&!isNaN(v)){
+        var d=rnd(v-prev);
+        if(d<0){out+='<span class="warn">Niedriger als der Vormonat. Zähler getauscht?</span>'}
+        else{
+          var py=cons(f.k,p[0]-1,p[1]);
+          out+='<span>Verbrauch <b>'+fmt(d,2)+" "+f.unit+"</b></span>";
+          if(py!=null)out+="<span>Vorjahr <b>"+fmt(py,1)+"</b> "+delta(d,py)+"</span>";
+        }
+      }
+    }
+    el.innerHTML=out;
+  });
+}
+function setMsg(t,cls){var m=$("#msg");m.textContent=t||"";m.className="msg"+(cls?" "+cls:"")}
+async function save(){
+  if(!coll){setMsg("Speichern ist gerade nicht möglich.","err");return}
+  var data={},any=false,bad=false;
+  FIELDS.forEach(function(f){var v=num($("#f-"+f.k).value);if(isNaN(v))bad=true;data[f.k]=(v==null||isNaN(v))?null:v;if(v!=null&&!isNaN(v))any=true});
+  if(bad){setMsg("Bitte nur Zahlen eingeben, zum Beispiel 17357 oder 287,3.","err");return}
+  if(!any){setMsg("Bitte mindestens einen Zählerstand eingeben.","err");return}
+  var p=parseId(period);
+  data.year=p[0];data.month=p[1];data.note=$("#f-note").value.trim();data.updatedAt=Date.now();
+  var btn=$("#save");btn.disabled=true;setMsg("");
+  try{await coll.doc(period).set(data);setMsg("Gespeichert: "+lbl(period),"ok")}
+  catch(e){setMsg("Speichern hat nicht geklappt ("+(e&&e.code?e.code:"Fehler")+"). Bitte noch einmal versuchen.","err")}
+  btn.disabled=false;
+}
+async function del(){
+  var b=$("#del");
+  if(delArmed!==period){delArmed=period;b.textContent="Wirklich löschen? Nochmal tippen";b.classList.add("confirm");
+    setTimeout(function(){if(delArmed===period){delArmed=null;b.textContent="Eintrag löschen";b.classList.remove("confirm")}},4000);return}
+  try{await coll.doc(period).delete();setMsg("Eintrag gelöscht: "+lbl(period),"ok");delArmed=null;}
+  catch(e){setMsg("Löschen hat nicht geklappt.","err")}
+}
+function renderEntries(){
+  var list=ids().reverse(),el=$("#entries");
+  if(!list.length){el.innerHTML='<div class="empty">Noch keine Zählerstände. Trage oben den ersten Stand ein.</div>';return}
+  el.innerHTML=list.map(function(id){
+    var r=readings[id],p=parseId(id),raw=[],use=[];
+    [["normal","N"],["ht","HT"],["nt","NT"],["wasser","W"]].forEach(function(x){
+      if(typeof r[x[0]]==="number"){
+        raw.push('<span style="white-space:nowrap">'+x[1]+" "+fmt(r[x[0]],2)+"</span>");
+        var c=consRead(x[0],p[0],p[1]);
+        if(c!=null)use.push('<span style="white-space:nowrap">'+x[1]+" +"+fmt(c,x[0]==="wasser"?1:0)+"</span>");
+      }
+    });
+    return '<button type="button" class="entry" data-id="'+id+'"><div class="top"><span class="m">'+lbl(id)+'</span><span class="edit">Bearbeiten</span></div>'
+      +'<div class="raw">Stand: '+raw.join(" · ")+"</div>"
+      +(use.length?'<div class="use">Verbrauch: '+use.join(" · ")+"</div>":"")
+      +(r.note?'<div class="nt">'+esc(r.note)+"</div>":"")+"</button>";
+  }).join("");
+}
+
+/* ---------- Auswertung ---------- */
+function niceMax(v){
+  if(!(v>0))return 10;
+  var pow=Math.pow(10,Math.floor(Math.log10(v/4))),best=pow;
+  [1,2,2.5,5,10].forEach(function(f){if(pow*f*4>=v&&best===pow)best=pow*f});
+  var step=pow*[1,2,2.5,5,10].find(function(f){return pow*f*4>=v});
+  return {step:step,max:step*Math.ceil(v/step)};
+}
+function chart(cur,prev,dig){
+  var W=360,H=190,L=38,R=6,T=10,B=22,iw=W-L-R,ih=H-T-B;
+  var vals=cur.concat(prev).filter(function(v){return v!=null});
+  var sc=niceMax(Math.max.apply(null,vals.length?vals:[0]));
+  var gw=iw/12,bw=Math.min(10,gw*.36),svg='<svg class="chart" viewBox="0 0 '+W+" "+H+'" role="img" aria-label="Monatsverbrauch im Vergleich zum Vorjahr">';
+  for(var t=0;t<=sc.max+1e-9;t+=sc.step){
+    var y=T+ih-ih*t/sc.max;
+    svg+='<line class="grid" x1="'+L+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'"/><text x="'+(L-6)+'" y="'+(y+3)+'" text-anchor="end">'+fmt(t,sc.step<1?1:0)+"</text>";
+  }
+  for(var i=0;i<12;i++){
+    var cx=L+gw*i+gw/2;
+    [[prev[i],"bar-prev",-bw-1],[cur[i],"bar-cur",1]].forEach(function(b){
+      if(b[0]==null)return;
+      var h=Math.max(1,ih*b[0]/sc.max);
+      svg+='<rect class="'+b[1]+'" x="'+(cx+b[2])+'" y="'+(T+ih-h)+'" width="'+bw+'" height="'+h+'" rx="1.5"/>';
+    });
+    svg+='<text x="'+cx+'" y="'+(H-6)+'" text-anchor="middle">'+MS[i].charAt(0)+"</text>";
+  }
+  return svg+"</svg>";
+}
+function renderView(kind){
+  var V=VIEWS[kind],st=vstate[kind],el=$("#view-"+kind),k=st.metric;
+  var years=allYears(k),y=st.year&&years.indexOf(st.year)>=0?st.year:years[0];
+  var py=y-1,dig=V.dig,unit=UNIT[k];
+  var cur=[],prev=[],avg=[],i;
+  for(i=1;i<=12;i++){cur.push(cons(k,y,i));prev.push(cons(k,py,i));avg.push(avgFor(k,y,i))}
+  var N=0;cur.forEach(function(v,idx){if(v!=null)N=idx+1});
+  var sCur=0,sPrev=0,sAvg=0;
+  for(i=0;i<N;i++){if(cur[i]!=null)sCur+=cur[i];if(prev[i]!=null)sPrev+=prev[i];if(avg[i]!=null)sAvg+=avg[i]}
+  var html='<div class="app"><div class="row"><h2>'+V.title+"</h2>";
+  if(years.length>1){html+='<label class="lbl" for="yr-'+kind+'" style="display:none">Jahr</label><select id="yr-'+kind+'" data-year="'+kind+'" aria-label="Jahr">'+years.map(function(yy){return '<option value="'+yy+'"'+(yy===y?" selected":"")+">"+yy+"</option>"}).join("")+"</select>"}
+  html+="</div>";
+  if(V.metrics.length>1){html+='<div class="seg" role="group" aria-label="Zähler">'+V.metrics.map(function(m){return '<button type="button" data-metric="'+kind+":"+m[0]+'" aria-pressed="'+(m[0]===k)+'">'+m[1]+"</button>"}).join("")+"</div>"}
+  if(N===0){
+    html+='<div class="card"><div class="empty">Für '+y+" gibt es noch keinen Verbrauch. Erfasse zwei Zählerstände hintereinander, dann erscheint er hier.</div></div></div>";
+    el.innerHTML=html;return;
+  }
+  var last=cur[N-1],lastPrev=prev[N-1];
+  html+='<div class="tiles">'
+   +'<div class="tile"><span class="lbl">Seit Januar</span><span class="v">'+fmt(sCur,dig)+' <small>'+unit+'</small></span><span class="d">bis '+MS[N-1]+" · "+(sPrev>0?delta(sCur,sPrev)+" zu "+py:"kein Vorjahr")+"</span></div>"
+   +'<div class="tile"><span class="lbl">'+MONTHS[N-1]+'</span><span class="v">'+fmt(last,dig)+' <small>'+unit+'</small></span><span class="d">'+(lastPrev!=null?delta(last,lastPrev)+" zu "+py:"kein Vorjahr")+"</span></div></div>";
+  html+='<div class="card"><div class="legend"><span><i class="leg-cur"></i>'+y+'</span><span><i class="leg-prev"></i>'+py+"</span><span>"+unit+" pro Monat</span></div>"+chart(cur,prev,dig)+"</div>";
+  html+='<div class="card"><div class="tablewrap"><table><thead><tr><th>Monat</th><th>'+y+"</th><th>"+py+"</th><th>Ø</th></tr></thead><tbody>";
+  for(i=0;i<12;i++){
+    var r=readings[rid(y,i+1)],note=r&&r.note?'<span class="note">'+esc(r.note)+"</span>":"";
+    var c=function(v){return v==null?'<td class="na">–</td>':"<td>"+fmt(v,dig)+"</td>"};
+    html+="<tr><td>"+MONTHS[i]+note+"</td>"+(cur[i]==null?'<td class="na">–</td>':'<td class="cur-col">'+fmt(cur[i],dig)+"</td>")+c(prev[i])+c(avg[i]==null?null:avg[i])+"</tr>";
+  }
+  html+='<tr class="sum"><td>Summe bis '+MS[N-1]+"</td><td>"+fmt(sCur,dig)+"</td><td>"+fmt(sPrev,dig)+"</td><td>"+fmt(sAvg,dig)+"</td></tr>";
+  html+="</tbody></table></div>";
+  var ny=years.filter(function(yy){return yy!==y}).length;
+  html+='<div class="foot">Ø = Mittel der anderen Jahre mit Daten ('+ny+" Jahre). Verbrauch = Stand dieses Monats minus Stand des Vormonats.</div></div></div>";
+  el.innerHTML=html;
+}
+function renderViews(){renderView("strom");renderView("wasser")}
+
+/* ---------- Excel-Export ---------- */
+var downloads={save:async function(r){
+  var blob=r.data instanceof Blob?r.data:new Blob([r.data]),url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download=r.filename;a.style.display="none";document.body.appendChild(a);a.click();
+  setTimeout(function(){URL.revokeObjectURL(url);a.remove()},4000);return {status:"saved"};
+}};
+async function exportXlsx(){
+  var out=$("#exmsg");out.className="msg";out.textContent="";
+  if(!downloads||!window.XLSX){out.className="msg err";out.textContent="Der Excel-Export konnte nicht geladen werden. Prüfe die Internetverbindung und lade die Seite neu.";return}
+  var wb=XLSX.utils.book_new(),i,y;
+  var stands=[["Monat","Normal (kWh)","HT (kWh)","NT (kWh)","Wasser (m³)","Notiz"]];
+  ids().forEach(function(id){var r=readings[id];stands.push([lbl(id),r.normal==null?"":r.normal,r.ht==null?"":r.ht,r.nt==null?"":r.nt,r.wasser==null?"":r.wasser,r.note||""])});
+  var strom=[["Jahr","Monat","Normal (kWh)","HT (kWh)","NT (kWh)","HT + NT (kWh)","Notiz"]];
+  allYears("normal").slice().reverse().forEach(function(yy){
+    for(i=1;i<=12;i++){
+      var n=cons("normal",yy,i),h=cons("ht",yy,i),t=cons("nt",yy,i);
+      if(n==null&&h==null&&t==null)continue;
+      var r=readings[rid(yy,i)];
+      strom.push([yy,MONTHS[i-1],n==null?"":n,h==null?"":h,t==null?"":t,(h==null||t==null)?"":rnd(h+t),r&&r.note?r.note:""]);
+    }
+  });
+  var wasser=[["Jahr","Monat","Wasser (m³)"]];
+  allYears("wasser").slice().reverse().forEach(function(yy){
+    for(i=1;i<=12;i++){var w=cons("wasser",yy,i);if(w!=null)wasser.push([yy,MONTHS[i-1],w])}
+  });
+  [["Zählerstände",stands,[14,14,12,12,12,36]],["Strom",strom,[8,12,14,12,12,14,36]],["Wasser",wasser,[8,12,12]]].forEach(function(s){
+    var ws=XLSX.utils.aoa_to_sheet(s[1]);ws["!cols"]=s[2].map(function(w){return {wch:w}});
+    XLSX.utils.book_append_sheet(wb,ws,s[0]);
+  });
+  var buf=XLSX.write(wb,{type:"array",bookType:"xlsx"});
+  var d=new Date(),stamp=d.getFullYear()+"-"+(d.getMonth()<9?"0":"")+(d.getMonth()+1)+"-"+(d.getDate()<10?"0":"")+d.getDate();
+  try{await downloads.save({filename:"Energiekosten "+stamp+".xlsx",data:buf});out.className="msg ok";out.textContent="Excel-Datei gespeichert."}
+  catch(e){
+    if(e&&e.code==="declined"){out.textContent="Speichern abgebrochen."}
+    else{out.className="msg err";out.textContent="Der Export hat nicht geklappt ("+(e&&e.code?e.code:"Fehler")+")."}
+  }
+}
+$("#export").addEventListener("click",exportXlsx);
+/* ---------- Sicherung (JSON) ---------- */
+function exMsg(t,cls){var o=$("#exmsg");o.className="msg"+(cls?" "+cls:"");o.textContent=t}
+async function backupJson(){
+  var stamp=new Date().toISOString().slice(0,10);
+  var data=JSON.stringify({app:"energiekosten",version:1,exportedAt:stamp,readings:readings},null,1);
+  try{await downloads.save({filename:"energiekosten-sicherung-"+stamp+".json",data:new Blob([data],{type:"application/json"})});exMsg("Sicherung gespeichert.","ok")}
+  catch(e){exMsg("Die Sicherung hat nicht geklappt.","err")}
+}
+async function importJson(file){
+  if(!file)return;
+  try{
+    var j=JSON.parse(await file.text()),rs=j&&j.readings,n=0;
+    if(!rs||typeof rs!=="object")throw new Error("format");
+    if(!coll)throw new Error("store");
+    for(var id in rs){
+      if(!/^\d{4}-\d{2}$/.test(id))continue;
+      var r=rs[id],o={year:+id.slice(0,4),month:+id.slice(5),note:typeof r.note==="string"?r.note:"",updatedAt:Date.now()};
+      var any=false;
+      FIELDS.forEach(function(f){var v=r[f.k];o[f.k]=(typeof v==="number"&&isFinite(v))?v:null;if(o[f.k]!=null)any=true});
+      if(any){await coll.doc(id).set(o);n++}
+    }
+    exMsg(n+" Monate geladen. Vorhandene Monate wurden überschrieben.","ok");
+  }catch(e){exMsg("Die Datei konnte nicht gelesen werden. Wähle eine Sicherung aus dieser App.","err")}
+  $("#import").value="";
+}
+$("#backup").addEventListener("click",backupJson);
+$("#import").addEventListener("change",function(e){importJson(e.target.files[0])});
+
+/* ---------- Lokaler Speicher (localStorage) ---------- */
+function localDb(){
+  var KEY="energiekosten.readings.v1",mem={},subs=[];
+  function load(){try{var s=localStorage.getItem(KEY);mem=s?JSON.parse(s):{}}catch(e){}return mem}
+  function persist(m){mem=m;try{localStorage.setItem(KEY,JSON.stringify(m));return true}catch(e){return false}}
+  function snap(){var m=load();return {docs:Object.keys(m).sort().map(function(id){return {id:id,data:function(){return m[id]}}}),size:Object.keys(m).length,metadata:{fromCache:false}}}
+  function notify(){subs.forEach(function(f){f(snap())})}
+  window.addEventListener("storage",function(e){if(e.key===KEY)notify()});
+  async function write(id,d){var m=load();if(d===null)delete m[id];else m[id]=d;var ok=persist(m);notify();if(!ok)throw {code:"Speicher voll oder gesperrt"}}
+  return {collection:function(){return {
+    onSnapshot:function(next){subs.push(next);setTimeout(function(){next(snap())},0);return function(){}},
+    doc:function(id){return {set:function(d){return write(id,d)},delete:function(){return write(id,null)}}}
+  }}};
+}
+
+/* ---------- Navigation und Start ---------- */
+var TABS=["erfassen","strom","wasser"];
+function showTab(){
+  var h=(location.hash||"").replace("#","");if(TABS.indexOf(h)<0)h="erfassen";
+  TABS.forEach(function(t){$("#view-"+t).hidden=t!==h});
+  document.querySelectorAll("nav button").forEach(function(b){if(b.dataset.tab===h)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
+}
+function onData(){
+  if(!formInit){formInit=true;period=nextOpenId();buildPeriods();populate()}
+  else{buildPeriods();var wasHidden=$("#del").hidden;$("#del").hidden=!readings[period];$("#save").textContent=readings[period]?"Änderungen speichern":"Speichern";updateHints()}
+  renderEntries();renderViews();
+}
+function banner(t){var b=$("#banner");b.textContent=t;b.hidden=!t}
+function disableForm(){["#save","#del"].forEach(function(s){$(s).disabled=true});document.querySelectorAll("#view-erfassen input,#period").forEach(function(e){e.disabled=true})}
+
+document.addEventListener("click",function(e){
+  var t=e.target.closest("[data-tab]");
+  if(t){location.hash=t.dataset.tab;return}
+  var m=e.target.closest("[data-metric]");
+  if(m){var p=m.dataset.metric.split(":");vstate[p[0]].metric=p[1];renderView(p[0]);return}
+  var en=e.target.closest(".entry");
+  if(en){period=en.dataset.id;$("#period").value=period;populate();setMsg("");window.scrollTo({top:0,behavior:"smooth"})}
+});
+document.addEventListener("change",function(e){
+  if(e.target.id==="period"){period=e.target.value;populate();setMsg("")}
+  if(e.target.dataset&&e.target.dataset.year){vstate[e.target.dataset.year].year=+e.target.value;renderView(e.target.dataset.year)}
+});
+document.addEventListener("input",function(e){if(e.target.closest("#view-erfassen")&&e.target.id.indexOf("f-")===0)updateHints()});
+$("#save").addEventListener("click",save);
+$("#del").addEventListener("click",del);
+window.addEventListener("hashchange",showTab);
+
+showTab();
+buildPeriods();
+renderViews();
+
+(async function init(){
+  try{db=localDb()}catch(e){db=null}
+  if(!db){banner("Der Speicher dieses Browsers ist nicht verfügbar. Zählerstände können hier nicht gespeichert werden.");disableForm();$("#entries").innerHTML='<div class="empty">Keine Daten verfügbar.</div>';return}
+  coll=db.collection("readings");
+  var timer=setTimeout(function(){if(!loaded)banner("Die gespeicherten Zählerstände sind noch nicht erreichbar. Prüfe die Verbindung.")},10000);
+  coll.onSnapshot(function(snap){
+    readings={};snap.docs.forEach(function(d){readings[d.id]=d.data()});
+    if(!snap.metadata.fromCache||snap.size>0||loaded){loaded=true;clearTimeout(timer);banner("")}
+    onData();
+  },function(err){clearTimeout(timer);banner("Die Zählerstände konnten nicht geladen werden ("+(err&&err.code?err.code:"Fehler")+").")});
+})();
+})();
+</script>
+
+</body></html>
