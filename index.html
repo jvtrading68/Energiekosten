@@ -136,6 +136,44 @@ nav button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width
 nav button[aria-current="page"]{color:var(--accent);background:var(--field)}
 @media (prefers-reduced-motion:no-preference){button{transition:background .15s,color .15s}}
 .filebtn{display:flex;align-items:center;justify-content:center;cursor:pointer}
+/* Laptop/PC: breite Ansicht. Nur mit Maus/Trackpad, iPhone und iPad bleiben wie bisher. */
+@media (min-width:900px) and (pointer:fine){
+  body{font-size:16px;padding:28px 32px 48px}
+  .app{max-width:1200px;width:100%;gap:20px}
+  header.brand{min-height:56px;padding-right:380px}
+  .card{padding:22px}
+  nav{position:absolute;top:28px;bottom:auto;left:auto;right:max(32px,calc((100% - 1200px) / 2));width:360px;padding:5px;border:1px solid var(--line);border-radius:14px}
+  nav button{flex-direction:row;gap:8px;height:44px;font-size:14px}
+  nav button svg{width:18px;height:18px}
+  nav button:hover,.seg button:hover,.entry:hover .edit,.btn.ghost:hover{color:var(--accent)}
+  .seg button[aria-pressed="true"]:hover{color:var(--bg)}
+
+  #view-erfassen>.app{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;align-items:start}
+  #bnote{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between}
+  #bnote .btn{width:auto;padding:0 22px;height:44px;flex:none}
+  #formCard{grid-column:1;grid-row:2}
+  #exportCard{grid-column:1;grid-row:3}
+  #entriesCard{grid-column:2;grid-row:2/span 2}
+  #formCard .group{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 14px}
+  #formCard .group>.lbl{grid-column:1/-1}
+  #formCard .hint{flex-direction:column}
+  #formCard .btn{align-self:flex-start;width:auto;min-width:240px;padding:0 24px}
+
+  #formCard .msg:empty{display:none}
+  #exportCard{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  #exportCard>h2,#exportCard>p,#exportCard>.msg{grid-column:1/-1}
+  #exportCard .btn{height:44px;font-size:14px;font-weight:500;letter-spacing:normal;text-transform:none}
+  #exportCard .msg:empty{display:none}
+  .entries{max-height:640px;overflow-y:auto;padding-right:10px}
+  #view-strom>.app,#view-wasser>.app{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:start}
+  .view>.app>*{grid-column:1/-1}
+  #view-strom>.app>.chartcard,#view-wasser>.app>.chartcard{grid-column:1}
+  #view-strom>.app>.tablecard,#view-wasser>.app>.tablecard{grid-column:2}
+  .row{justify-content:flex-start;gap:20px}
+  .tile{padding:18px 22px}
+  .tile .v{font-size:32px}
+  svg.chart text{font-size:12px}
+}
 </style></head><body>
 
 
@@ -156,7 +194,7 @@ nav button[aria-current="page"]{color:var(--accent);background:var(--field)}
         <p class="t" id="bnoteText"></p>
         <button class="btn" id="bnoteBtn" type="button">Sicherung speichern</button>
       </div>
-      <div class="card">
+      <div class="card" id="formCard">
         <div class="field">
           <label for="period">Monat</label>
           <select id="period"></select>
@@ -201,7 +239,7 @@ nav button[aria-current="page"]{color:var(--accent);background:var(--field)}
         <div class="msg" id="msg" role="status" aria-live="polite"></div>
       </div>
 
-      <div class="card">
+      <div class="card" id="entriesCard">
         <h2>Bisherige Einträge</h2>
         <div class="entries" id="entries"><div class="empty">Zählerstände werden geladen …</div></div>
       </div>
@@ -256,6 +294,7 @@ var VIEWS={
   wasser:{title:"Wasserverbrauch",metrics:[["wasser","Wasser"]],dig:1}
 };
 var $=function(s){return document.querySelector(s)};
+var WIDE=window.matchMedia("(min-width:900px) and (pointer:fine)");
 var db=null,coll=null,loaded=false,formInit=false,readings={},period=null,delArmed=null;
 var vstate={strom:{metric:"normal",year:null},wasser:{metric:"wasser",year:null}};
 
@@ -398,10 +437,10 @@ function niceMax(v){
   return {step:step,max:step*Math.ceil(v/step)};
 }
 function chart(cur,prev,dig){
-  var W=360,H=190,L=38,R=6,T=10,B=22,iw=W-L-R,ih=H-T-B;
+  var wide=WIDE.matches,W=wide?720:360,H=wide?380:190,L=wide?48:38,R=6,T=10,B=wide?26:22,iw=W-L-R,ih=H-T-B;
   var vals=cur.concat(prev).filter(function(v){return v!=null});
   var sc=niceMax(Math.max.apply(null,vals.length?vals:[0]));
-  var gw=iw/12,bw=Math.min(10,gw*.36),svg='<svg class="chart" viewBox="0 0 '+W+" "+H+'" role="img" aria-label="Monatsverbrauch im Vergleich zum Vorjahr">';
+  var gw=iw/12,bw=Math.min(wide?20:10,gw*.36),svg='<svg class="chart" viewBox="0 0 '+W+" "+H+'" role="img" aria-label="Monatsverbrauch im Vergleich zum Vorjahr">';
   for(var t=0;t<=sc.max+1e-9;t+=sc.step){
     var y=T+ih-ih*t/sc.max;
     svg+='<line class="grid" x1="'+L+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'"/><text x="'+(L-6)+'" y="'+(y+3)+'" text-anchor="end">'+fmt(t,sc.step<1?1:0)+"</text>";
@@ -413,7 +452,7 @@ function chart(cur,prev,dig){
       var h=Math.max(1,ih*b[0]/sc.max);
       svg+='<rect class="'+b[1]+'" x="'+(cx+b[2])+'" y="'+(T+ih-h)+'" width="'+bw+'" height="'+h+'" rx="1.5"/>';
     });
-    svg+='<text x="'+cx+'" y="'+(H-6)+'" text-anchor="middle">'+MS[i].charAt(0)+"</text>";
+    svg+='<text x="'+cx+'" y="'+(H-6)+'" text-anchor="middle">'+(wide?MS[i]:MS[i].charAt(0))+"</text>";
   }
   return svg+"</svg>";
 }
@@ -438,8 +477,8 @@ function renderView(kind){
   html+='<div class="tiles">'
    +'<div class="tile"><span class="lbl">Seit Januar</span><span class="v">'+fmt(sCur,dig)+' <small>'+unit+'</small></span><span class="d">bis '+MS[N-1]+" · "+(sPrev>0?delta(sCur,sPrev)+" zu "+py:"kein Vorjahr")+"</span></div>"
    +'<div class="tile"><span class="lbl">'+MONTHS[N-1]+'</span><span class="v">'+fmt(last,dig)+' <small>'+unit+'</small></span><span class="d">'+(lastPrev!=null?delta(last,lastPrev)+" zu "+py:"kein Vorjahr")+"</span></div></div>";
-  html+='<div class="card"><div class="legend"><span><i class="leg-cur"></i>'+y+'</span><span><i class="leg-prev"></i>'+py+"</span><span>"+unit+" pro Monat</span></div>"+chart(cur,prev,dig)+"</div>";
-  html+='<div class="card"><div class="tablewrap"><table><thead><tr><th>Monat</th><th>'+y+"</th><th>"+py+"</th><th>Ø</th></tr></thead><tbody>";
+  html+='<div class="card chartcard"><div class="legend"><span><i class="leg-cur"></i>'+y+'</span><span><i class="leg-prev"></i>'+py+"</span><span>"+unit+" pro Monat</span></div>"+chart(cur,prev,dig)+"</div>";
+  html+='<div class="card tablecard"><div class="tablewrap"><table><thead><tr><th>Monat</th><th>'+y+"</th><th>"+py+"</th><th>Ø</th></tr></thead><tbody>";
   for(i=0;i<12;i++){
     var r=readings[rid(y,i+1)],note=r&&r.note?'<span class="note">'+esc(r.note)+"</span>":"";
     var c=function(v){return v==null?'<td class="na">–</td>':"<td>"+fmt(v,dig)+"</td>"};
@@ -587,6 +626,7 @@ document.addEventListener("input",function(e){if(e.target.closest("#view-erfasse
 $("#save").addEventListener("click",save);
 $("#del").addEventListener("click",del);
 window.addEventListener("hashchange",showTab);
+WIDE.addEventListener("change",renderViews);
 
 showTab();
 buildPeriods();
