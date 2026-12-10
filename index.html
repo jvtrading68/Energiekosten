@@ -132,6 +132,12 @@ tr.sum td{font-weight:600;border-top:2px solid var(--ink)}
 .tarif td:first-child{padding-right:8px}
 .tarif td+td{white-space:nowrap;padding-left:8px}
 .tarif i{font-style:normal}
+.bind{display:inline-block;margin-top:3px;padding:1px 8px;border-radius:999px;border:1px solid var(--line);font-size:12px;font-weight:600;line-height:1.5;color:var(--muted);white-space:nowrap}
+.bind.lang{background:var(--strom);border-color:var(--strom);color:#16201F}
+.bind.mittel{border-color:var(--strom);color:var(--ink)}
+.bind.frei{border-color:var(--good);color:var(--good)}
+.tarif tr.lang td{background:rgba(214,137,16,.14)}
+.tarif tr.lang td:first-child{box-shadow:inset 4px 0 0 var(--strom);padding-left:10px}
 .tarif .dw{display:none}
 .tarif small{display:block;font-family:var(--f-body);font-weight:400;font-size:12px;color:var(--muted)}
 .tarif td small .up,.tarif td small .down{font-family:var(--f-mono)}
@@ -227,10 +233,11 @@ svg.chart .hit{fill:transparent}
   #view-kosten>.app>.chartcard{grid-column:1;align-self:stretch}
   #view-kosten>.app>.tablecard{grid-column:2}
   #view-kosten>.app>.tiles{grid-template-columns:repeat(3,1fr)}
-  .addform{grid-template-columns:minmax(0,3fr) repeat(3,minmax(0,1fr)) auto}
+  .addform{grid-template-columns:minmax(0,3fr) repeat(4,minmax(0,1fr)) auto}
   .addform .field:first-child{grid-column:auto}
   .addform .btn{grid-column:auto;padding:0 22px;width:auto}
   .tarif small{display:inline;margin-left:10px}
+  .bind{margin:0 0 0 8px}
   .tarif td{padding:6px 0}
   .tarif .dw{display:inline}
   .tarif .vz{display:none}
@@ -586,7 +593,7 @@ function eur(n,d){return n==null?"–":n.toLocaleString("de-DE",{minimumFraction
 function isNum(v){return typeof v==="number"&&isFinite(v)}
 function cleanTarif(t){
   if(!t||typeof t.name!=="string"||!isNum(t.ap)||!isNum(t.gp))return null;
-  return {name:t.name,ap:t.ap,gp:t.gp,bonus:isNum(t.bonus)?t.bonus:0,quelle:typeof t.quelle==="string"?t.quelle:"",own:!!t.own};
+  return {name:t.name,ap:t.ap,gp:t.gp,bonus:isNum(t.bonus)?t.bonus:0,laufzeit:isNum(t.laufzeit)&&t.laufzeit>=0?t.laufzeit:null,quelle:typeof t.quelle==="string"?t.quelle:"",own:!!t.own};
 }
 function cleanNums(o){var r={};Object.keys(o||{}).forEach(function(id){if(isNum(o[id]))r[id]=o[id]});return r}
 function cleanPrognose(p){
@@ -638,6 +645,12 @@ function last12(k){
   l.forEach(function(id){var v=k.monate[id];o.eur+=v.eur;o.kwh+=v.kwh;o.grund+=v.grund});
   return o;
 }
+/* Bindung: Monate Erstlaufzeit, 0 = ohne Mindestlaufzeit, null = unbekannt */
+function bindung(n){
+  if(n==null)return '<span class="bind">Laufzeit prüfen</span>';
+  if(n===0)return '<span class="bind frei">✓ ohne Mindestlaufzeit</span>';
+  return '<span class="bind '+(n>=24?"lang":"mittel")+'">'+(n>=24?"⚠ ":"")+n+" Monate gebunden</span>";
+}
 function diffTxt(d){
   var r=Math.round(d);if(r===0)return "wie Tibber";
   return '<span class="'+(r<0?"down":"up")+'">'+'<i class="vz">'+(r<0?"−":"+")+"</i>"+eur(Math.abs(r),0)+" €"+'<i class="dw"> '+(r<0?"günstiger":"teurer")+"</i></span>";
@@ -676,18 +689,19 @@ function kostenRechner(k){
    +(A?'<div class="seg mini" role="group" aria-label="Vergleich mit">'+[["prog","Tibber-Prognose 12 Monate"],["hist","Tibber letzte 12 Rechnungen"]].map(function(t){return '<button type="button" data-kbase="'+t[0]+'" aria-pressed="'+(t[0]===kbase)+'">'+t[1]+"</button>"}).join("")+"</div>":"")
    +(useA?"":'<span class="hint">Letzte '+L.n+" Rechnungen ("+lbl(L.von)+" bis "+lbl(L.bis)+"): <b>"+eur(L.eur)+" €</b> für <b>"+eur(L.kwh,0)+" kWh</b></span>")+"</div>";
   h+='<div class="tablewrap"><table class="tarif"><thead><tr><th>Anbieter</th><th>1. Jahr</th><th>ab 2. Jahr</th></tr></thead><tbody>';
-  h+='<tr class="me"><td>'+(useA?"Tibber (Prognose)":"Tibber (bisher)")+"<small>"+eur(tib/x*100,1)+" ct/kWh im Schnitt"+(useA?" · "+lbl(A.von)+" bis "+lbl(A.bis):"")+"</small></td><td>"+eur(tib,0)+" €</td><td>"+eur(tib,0)+" €</td></tr>";
+  h+='<tr class="me"><td>'+(useA?"Tibber (Prognose)":"Tibber (bisher)")+bindung(0)+"<small>"+eur(tib/x*100,1)+" ct/kWh im Schnitt"+(useA?" · "+lbl(A.von)+" bis "+lbl(A.bis):"")+"</small></td><td>"+eur(tib,0)+" €</td><td>"+eur(tib,0)+" €</td></tr>";
   rows.forEach(function(r){var t=r.t;
-    h+="<tr><td>"+esc(t.name)+"<small>"+eur(t.ap)+" ct · "+eur(t.gp)+" €/Monat"+(t.bonus?" · Bonus "+eur(t.bonus,0)+" €":"")+(t.own?' · <button type="button" class="link" data-del="'+r.i+'">Entfernen</button>':"")+"</small></td>"
+    h+="<tr"+(t.laufzeit>=24?' class="lang"':"")+"><td>"+esc(t.name)+bindung(t.laufzeit)+"<small>"+eur(t.ap)+" ct · "+eur(t.gp)+" €/Monat"+(t.bonus?" · Bonus "+eur(t.bonus,0)+" €":"")+(t.own?' · <button type="button" class="link" data-del="'+r.i+'">Entfernen</button>':"")+"</small></td>"
      +"<td>"+eur(r.y1,0)+" €<small>"+diffTxt(r.y1-tib)+"</small></td><td>"+eur(r.y2,0)+" €<small>"+diffTxt(r.y2-tib)+"</small></td></tr>";
   });
   h+="</tbody></table></div>";
-  h+='<div class="foot">Tibber ist ein Börsentarif: '+(useA?"Die Prognose nutzt Terminpreise"+(A.offen?"; für "+A.offen+" Monate ohne Terminpreis das Börsenmittel dieser Monate aus den letzten zwei Jahren":"")+". Künftige Preise können höher oder niedriger sein.":"Der Vergleich rechnet mit deinem bisherigen Durchschnitt, künftige Preise können höher oder niedriger sein.")+' Vorgemerkte Angebote Stand 07.12.2026 von stromvermittlung.de, Grundversorgung laut Preisblatt 2026. Boni wurden dort für 3.500 kWh angegeben. Vor einem Wechsel Preis, Bonus und Preisgarantie beim Anbieter prüfen.</div></div>';
+  h+='<div class="foot">Tibber ist ein Börsentarif: '+(useA?"Die Prognose nutzt Terminpreise"+(A.offen?"; für "+A.offen+" Monate ohne Terminpreis das Börsenmittel dieser Monate aus den letzten zwei Jahren":"")+". Künftige Preise können höher oder niedriger sein.":"Der Vergleich rechnet mit deinem bisherigen Durchschnitt, künftige Preise können höher oder niedriger sein.")+' Angebote vom 07.12.2026 stammen von stromvermittlung.de (Boni dort für 3.500 kWh), neuere vom 10.12.2026 vom Anbieter selbst, die Grundversorgung aus dem Preisblatt 2026. „Gebunden“ heißt: reguläre Kündigung erst zum Ende dieser Erstlaufzeit. Vor einem Wechsel Preis, Bonus, Laufzeit und Preisgarantie beim Anbieter prüfen.</div></div>';
   h+='<div class="card"><h2>Eigenes Angebot eintragen</h2><div class="addform">'
    +'<div class="field"><label for="a-name">Anbieter / Tarif</label><input id="a-name" autocomplete="off"></div>'
    +'<div class="field"><label for="a-ap">ct je kWh</label><input id="a-ap" inputmode="decimal" autocomplete="off"></div>'
    +'<div class="field"><label for="a-gp">€ Grund/Monat</label><input id="a-gp" inputmode="decimal" autocomplete="off"></div>'
    +'<div class="field"><label for="a-bonus">Bonus €</label><input id="a-bonus" inputmode="decimal" autocomplete="off"></div>'
+   +'<div class="field"><label for="a-lz">Bindung Monate</label><input id="a-lz" inputmode="numeric" autocomplete="off"></div>'
    +'<button class="btn" type="button" id="a-add">Hinzufügen</button><div class="msg err" id="a-msg" role="status"></div></div></div>';
   return h;
 }
@@ -800,9 +814,9 @@ function renderKosten(){
    +(o?msg:'<div><button type="button" class="link" data-kload>Kostendaten neu laden</button>'+msg+"</div>")+"</div>";
 }
 function addTarif(){
-  var k=loadK(),name=$("#a-name").value.trim(),ap=num($("#a-ap").value),gp=num($("#a-gp").value),bonus=num($("#a-bonus").value);
+  var k=loadK(),name=$("#a-name").value.trim(),ap=num($("#a-ap").value),gp=num($("#a-gp").value),bonus=num($("#a-bonus").value),lz=num($("#a-lz").value);
   if(!name||ap==null||gp==null||isNaN(ap)||isNaN(gp)||ap<=0||gp<0||(bonus!=null&&isNaN(bonus))){$("#a-msg").textContent="Bitte Name, ct je kWh und Grundpreis eingeben.";return}
-  k.tarife.push({name:name,ap:ap,gp:gp,bonus:bonus||0,quelle:"",own:true});saveK(k);renderKosten();
+  k.tarife.push({name:name,ap:ap,gp:gp,bonus:bonus||0,laufzeit:lz!=null&&lz>=0?lz:null,quelle:"",own:true});saveK(k);renderKosten();
 }
 document.addEventListener("click",function(e){
   var t=e.target;
