@@ -142,6 +142,8 @@ tr.sum td{font-weight:600;border-top:2px solid var(--ink)}
 .tarif small{display:block;font-family:var(--f-body);font-weight:400;font-size:12px;color:var(--muted)}
 .tarif td small .up,.tarif td small .down{font-family:var(--f-mono)}
 .tarif tr.me td{background:var(--field);font-weight:600}
+.tarif tr.gruppe th{text-align:left;padding:22px 0 6px;border-bottom:2px solid var(--line);font-size:13px;color:var(--ink)}
+.stzeile{justify-content:flex-start;margin-top:10px}
 .tarif a.link{white-space:nowrap}
 .link{background:none;border:0;padding:0;color:var(--accent);font-size:12px;font-weight:600;text-decoration:underline}
 .addform{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
@@ -594,9 +596,12 @@ function eur(n,d){return n==null?"–":n.toLocaleString("de-DE",{minimumFraction
 function isNum(v){return typeof v==="number"&&isFinite(v)}
 function cleanUrl(u){return typeof u==="string"&&/^https:\/\/[^\s"'<>]+$/.test(u)?u:""}
 function anbieterLink(u){return u?' · <a class="link" href="'+esc(u)+'" target="_blank" rel="noopener">Zum Anbieter ↗</a>':""}
+/* Stromsteuer in ct/kWh netto: Basis 2,05; Senkung auf 0,10 beschlossen für 2027 */
+var ST_BASIS=2.05,ST_NEU=0.1;
+function steuerSatz(k){return [isNum(k.steuer1)?k.steuer1:ST_NEU,isNum(k.steuer2)?k.steuer2:ST_BASIS]}
 function cleanTarif(t){
   if(!t||typeof t.name!=="string"||!isNum(t.ap)||!isNum(t.gp))return null;
-  return {name:t.name,ap:t.ap,gp:t.gp,bonus:isNum(t.bonus)?t.bonus:0,nachlass:isNum(t.nachlass)&&t.nachlass>0?t.nachlass:0,laufzeit:isNum(t.laufzeit)&&t.laufzeit>=0?t.laufzeit:null,bis:/^\d{2}\.\d{2}\.\d{4}$/.test(t.bis)?t.bis:"",quelle:typeof t.quelle==="string"?t.quelle:"",own:!!t.own,url:cleanUrl(t.url)};
+  return {name:t.name,ap:t.ap,gp:t.gp,bonus:isNum(t.bonus)?t.bonus:0,nachlass:isNum(t.nachlass)&&t.nachlass>0?t.nachlass:0,laufzeit:isNum(t.laufzeit)&&t.laufzeit>=0?t.laufzeit:null,bis:/^\d{2}\.\d{2}\.\d{4}$/.test(t.bis)?t.bis:"",quelle:typeof t.quelle==="string"?t.quelle:"",own:!!t.own,url:cleanUrl(t.url),steuer:isNum(t.steuer)&&t.steuer>=0?t.steuer:null};
 }
 function cleanNums(o){var r={};Object.keys(o||{}).forEach(function(id){if(isNum(o[id]))r[id]=o[id]});return r}
 function cleanPrognose(p){
@@ -608,6 +613,7 @@ function datum(s){var p=String(s).split("-");return p.length===3?p[2]+"."+p[1]+"
 function prognoseFor(k,id){
   var P=k.prognose;if(!P||k.monate[id]||P.boerse[id]==null)return null;
   var y=id.slice(0,4),fest=P.fest[y];if(fest==null)return null;
+  if(y>="2027")fest+=steuerSatz(k)[y==="2027"?0:1]-ST_BASIS;
   var bp=P.boerse[id]+P.aufschlag,ct=(bp+fest)*1.19,v=k.monate[(+y-1)+id.slice(4)],kwh=v?v.kwh:last12(k).kwh/last12(k).n,eur=ct*kwh/100+P.grund;
   return {bp:bp,fest:fest,kwh:kwh,grund:P.grund,eur:eur,ct:eur/kwh*100};
 }
@@ -636,7 +642,7 @@ async function importKosten(file){
     if(!n)throw new Error("format");
     var old=loadK(),own=old?old.tarife.filter(function(t){return t.own}):[];
     var tarife=(j.tarife||[]).map(cleanTarif).filter(Boolean).concat(own);
-    if(!saveK({stand:String(j.stand||""),monate:m,tarife:tarife,prognose:cleanPrognose(j.prognose),markt:cleanNums(j.markt)}))throw new Error("store");
+    if(!saveK({steuer1:old?old.steuer1:undefined,steuer2:old?old.steuer2:undefined,stand:String(j.stand||""),monate:m,tarife:tarife,prognose:cleanPrognose(j.prognose),markt:cleanNums(j.markt)}))throw new Error("store");
     kmsg="";kyear=null;kkwh=null;
     var wn=j.notizen&&j.notizen.wasser||{};
     for(var wid in wn){var wr=readings[wid];if(wr&&wr.wnote===undefined&&typeof wn[wid]==="string"&&coll)await coll.doc(wid).set(Object.assign({},wr,{wnote:wn[wid],updatedAt:Date.now()}))}
@@ -688,26 +694,23 @@ function kostenOverview(k){
 }
 function kostenRechner(k){
   var L=last12(k),x=kkwh||Math.round(L.kwh),A=ausblick(k),useA=!!A&&kbase==="prog",tibH=L.grund*12/L.n+(L.eur-L.grund)/L.kwh*x,tib=useA?A.grund*12+A.varCt*x:tibH;
-  var rows=k.tarife.map(function(t,i){var y0=t.ap/100*x+t.gp*12,y2=y0+(t.nachlass||0)/100*x;return {t:t,i:i,y2:y2,y1:y0-t.bonus}}).sort(function(a,b){return a.y1-b.y1});
+  var ST=steuerSatz(k),um=function(st,alt){return (st-(isNum(alt)?alt:ST_BASIS))*1.19*x/100},tib1=tib+um(ST[0]),tib2=tib+um(ST[1]);
+  var rows=k.tarife.map(function(t,i){var y0=t.ap/100*x+t.gp*12;return {t:t,i:i,y1:y0+um(ST[0],t.steuer)-t.bonus,y2:y0+(t.nachlass||0)/100*x+um(ST[1],t.steuer)}}).sort(function(a,b){return a.y1-b.y1});
   var h='<div class="card"><div class="row"><div class="field kwh"><label for="kkwh">Jahresverbrauch (kWh)</label><input id="kkwh" inputmode="numeric" autocomplete="off" value="'+x+'"></div>'
    +(A?'<div class="seg mini" role="group" aria-label="Vergleich mit">'+[["prog","Tibber-Prognose 12 Monate"],["hist","Tibber letzte 12 Rechnungen"]].map(function(t){return '<button type="button" data-kbase="'+t[0]+'" aria-pressed="'+(t[0]===kbase)+'">'+t[1]+"</button>"}).join("")+"</div>":"")
    +(useA?"":'<span class="hint">Letzte '+L.n+" Rechnungen ("+lbl(L.von)+" bis "+lbl(L.bis)+"): <b>"+eur(L.eur)+" €</b> für <b>"+eur(L.kwh,0)+" kWh</b></span>")+"</div>";
+  h+='<div class="row stzeile">'+[["st1","Stromsteuer 1. Jahr",ST[0]],["st2","Stromsteuer ab 2. Jahr",ST[1]]].map(function(f){return '<div class="field kwh"><label for="'+f[0]+'">'+f[1]+'</label><input id="'+f[0]+'" inputmode="decimal" autocomplete="off" value="'+eur(f[2])+'"></div>'}).join("")
+   +'<span class="hint">ct/kWh netto. Alle Angebote werden auf diesen Satz umgerechnet. 2027: '+eur(ST_NEU)+' (Bundesrat stimmt am 18.12.2026 ab), sonst '+eur(ST_BASIS)+'.</span></div>';
   h+='<div class="tablewrap"><table class="tarif"><thead><tr><th>Anbieter</th><th>1. Jahr</th><th>ab 2. Jahr</th></tr></thead><tbody>';
-  h+='<tr class="me"><td>'+(useA?"Tibber (Prognose)":"Tibber (bisher)")+bindung(0)+"<small>"+eur(tib/x*100,1)+" ct/kWh im Schnitt"+(useA?" · "+lbl(A.von)+" bis "+lbl(A.bis):"")+anbieterLink("https://tibber.com/de")+"</small></td><td>"+eur(tib,0)+" €</td><td>"+eur(tib,0)+" €</td></tr>";
-  rows.forEach(function(r){var t=r.t;
-    h+="<tr"+(t.laufzeit>=24?' class="lang"':"")+"><td>"+esc(t.name)+bindung(t.laufzeit,t.bis)+"<small>"+eur(t.ap)+" ct"+(t.nachlass?" (1. Jahr, danach "+eur(t.ap+t.nachlass)+")":"")+" · "+eur(t.gp)+" €/Monat"+(t.bonus?" · Bonus "+eur(t.bonus,0)+" €":"")+anbieterLink(cleanUrl(t.url))+(t.own?' · <button type="button" class="link" data-del="'+r.i+'">Entfernen</button>':"")+"</small></td>"
-     +"<td>"+eur(r.y1,0)+" €<small>"+diffTxt(r.y1-tib)+"</small></td>"+(t.bis?'<td class="na">offen<small>neuer Preis</small></td>':"<td>"+eur(r.y2,0)+" €<small>"+diffTxt(r.y2-tib)+"</small></td>")+"</tr>";
+  h+='<tr class="me"><td>'+(useA?"Tibber (Prognose)":"Tibber (bisher)")+bindung(0)+"<small>"+eur(tib1/x*100,1)+" ct/kWh im Schnitt"+(useA?" · "+lbl(A.von)+" bis "+lbl(A.bis):"")+anbieterLink("https://tibber.com/de")+"</small></td><td>"+eur(tib1,0)+" €</td><td>"+eur(tib2,0)+" €</td></tr>";
+  var gruppe=function(t){return t.laufzeit==null?3:t.laufzeit===0?2:t.laufzeit>12?1:0},letzte=-1;
+  rows.sort(function(a,b){return gruppe(a.t)-gruppe(b.t)||a.y1-b.y1}).forEach(function(r){var t=r.t,g=gruppe(t);
+    if(g!==letzte){letzte=g;h+='<tr class="gruppe"><th colspan="3" scope="colgroup">'+["12 Monate Laufzeit","24 Monate Laufzeit","Ohne Mindestlaufzeit","Laufzeit nicht bekannt"][g]+"</th></tr>"}
+    h+="<tr"+(t.laufzeit>=24?' class="lang"':"")+"><td>"+esc(t.name)+bindung(t.laufzeit,t.bis)+"<small>"+eur(t.ap)+" ct"+(t.nachlass?" (1. Jahr, danach "+eur(t.ap+t.nachlass)+")":"")+" · "+eur(t.gp)+" €/Monat"+(t.bonus?" · Bonus "+eur(t.bonus,0)+" €":"")+(isNum(t.steuer)?(t.steuer<ST_BASIS?" · Steuersenkung schon im Preis":""):" · Steuer im Preis nicht geprüft")+anbieterLink(cleanUrl(t.url))+(t.own?' · <button type="button" class="link" data-del="'+r.i+'">Entfernen</button>':"")+"</small></td>"
+     +"<td>"+eur(r.y1,0)+" €<small>"+diffTxt(r.y1-tib1)+"</small></td>"+(t.bis?'<td class="na">offen<small>neuer Preis</small></td>':"<td>"+eur(r.y2,0)+" €<small>"+diffTxt(r.y2-tib2)+"</small></td>")+"</tr>";
   });
   h+="</tbody></table></div>";
-  h+='<div class="foot">Tibber ist ein Börsentarif: '+(useA?"Die Prognose nutzt Terminpreise"+(A.offen?"; für "+A.offen+" Monate ohne Terminpreis das Börsenmittel dieser Monate aus den letzten zwei Jahren":"")+". Künftige Preise können höher oder niedriger sein.":"Der Vergleich rechnet mit deinem bisherigen Durchschnitt, künftige Preise können höher oder niedriger sein.")+' Angebote vom 07.12.2026 stammen von stromvermittlung.de (Boni dort für 3.500 kWh), neuere vom 10.12.2026 vom Anbieter selbst, die Grundversorgung aus dem Preisblatt 2026. „Gebunden“ heißt: reguläre Kündigung erst zum Ende dieser Erstlaufzeit. Vor einem Wechsel Preis, Bonus, Laufzeit und Preisgarantie beim Anbieter prüfen.</div></div>';
-  h+='<div class="card"><h2>Eigenes Angebot eintragen</h2><div class="addform">'
-   +'<div class="field"><label for="a-name">Anbieter / Tarif</label><input id="a-name" autocomplete="off"></div>'
-   +'<div class="field"><label for="a-ap">ct je kWh</label><input id="a-ap" inputmode="decimal" autocomplete="off"></div>'
-   +'<div class="field"><label for="a-gp">€ Grund/Monat</label><input id="a-gp" inputmode="decimal" autocomplete="off"></div>'
-   +'<div class="field"><label for="a-bonus">Bonus €</label><input id="a-bonus" inputmode="decimal" autocomplete="off"></div>'
-   +'<div class="field"><label for="a-lz">Bindung Monate</label><input id="a-lz" inputmode="numeric" autocomplete="off"></div>'
-   +'<div class="field"><label for="a-url">Link (optional)</label><input id="a-url" inputmode="url" autocomplete="off" placeholder="https://…"></div>'
-   +'<button class="btn" type="button" id="a-add">Hinzufügen</button><div class="msg err" id="a-msg" role="status"></div></div></div>';
+  h+='<div class="foot">Tibber ist ein Börsentarif: '+(useA?"Die Prognose nutzt Terminpreise"+(A.offen?"; für "+A.offen+" Monate ohne Terminpreis das Börsenmittel dieser Monate aus den letzten zwei Jahren":"")+". Künftige Preise können höher oder niedriger sein.":"Der Vergleich rechnet mit deinem bisherigen Durchschnitt, künftige Preise können höher oder niedriger sein.")+' Die Preise stammen vom Anbieter (Stand 10.12.2026), die Grundversorgung aus dem Preisblatt 2026. Ohne Angabe zur Stromsteuer ist '+eur(ST_BASIS)+' ct im Preis angenommen. „Gebunden“ heißt: reguläre Kündigung erst zum Ende dieser Erstlaufzeit. Vor einem Wechsel Preis, Bonus, Laufzeit und Preisgarantie beim Anbieter prüfen.</div></div>';
   return h;
 }
 function priceVal(r,mode){return !r?null:mode==="eur"?r.eur:mode==="bp"?(r.bp==null?null:r.bp):r.kwh>0?r.eur/r.kwh*100:null}
@@ -791,8 +794,8 @@ function kostenKurve(k){
   var P=k.prognose,note=mode==="eur"?"Rechnungsbetrag je Monat.":mode==="bp"?"Börsenanteil aus deinen Rechnungen, ohne MwSt. und feste Bestandteile.":"Preis je kWh mit Grundgebühr und MwSt.";
   if(P&&prog.length){
     var fy=Object.keys(P.fest).sort(),fl=P.fest[fy[fy.length-1]];
-    note+=" Prognose: Terminmarkt "+datum(P.stand)+" (laut Tibber) + "+eur(P.aufschlag,1)+" ct Aufschlag"+(mode==="bp"?"":" + feste Bestandteile ("+fy.map(function(y){return y+": "+eur(P.fest[y]*1.19,1)}).join(", ")+" ct)")+(mode==="eur"?", Verbrauch wie im Vorjahr":"")+". Keine Garantie.";
-    if(mode!=="bp")note+=" Ohne Stromsteuer-Senkung gerechnet (sonst 2027 rund 2,3 ct weniger).";
+    note+=" Prognose: Terminmarkt "+datum(P.stand)+" (laut Tibber) + "+eur(P.aufschlag,1)+" ct Aufschlag"+(mode==="bp"?"":" + feste Bestandteile ("+fy.map(function(y){return y+": "+eur((P.fest[y]+(y>="2027"?steuerSatz(k)[y==="2027"?0:1]-ST_BASIS:0))*1.19,1)}).join(", ")+" ct)")+(mode==="eur"?", Verbrauch wie im Vorjahr":"")+". Keine Garantie.";
+    if(mode!=="bp")note+=" Stromsteuer 2027: "+eur(steuerSatz(k)[0])+" ct netto (änderbar im Tarifrechner).";
   }else if(!P)note+=" Für die Prognose die Kostendaten neu laden.";
   h+='</tbody></table></div><div class="foot">'+note+' <button type="button" class="link" data-kload>Kostendaten neu laden</button></div></div>';
   return h;
@@ -818,11 +821,6 @@ function renderKosten(){
   el.innerHTML='<div class="app"><div class="bar"><div class="row"><h2>Stromkosten</h2>'+(o?o.head:"")+"</div>"+seg+"</div>"+(o?o.body:kostenRechner(k))
    +(o?msg:'<div><button type="button" class="link" data-kload>Kostendaten neu laden</button>'+msg+"</div>")+"</div>";
 }
-function addTarif(){
-  var k=loadK(),name=$("#a-name").value.trim(),ap=num($("#a-ap").value),gp=num($("#a-gp").value),bonus=num($("#a-bonus").value),lz=num($("#a-lz").value);
-  if(!name||ap==null||gp==null||isNaN(ap)||isNaN(gp)||ap<=0||gp<0||(bonus!=null&&isNaN(bonus))){$("#a-msg").textContent="Bitte Name, ct je kWh und Grundpreis eingeben.";return}
-  k.tarife.push({name:name,ap:ap,gp:gp,bonus:bonus||0,laufzeit:lz!=null&&lz>=0?lz:null,quelle:"",own:true,url:cleanUrl($("#a-url").value.trim())});saveK(k);renderKosten();
-}
 document.addEventListener("click",function(e){
   var t=e.target;
   if(t.closest("[data-kload]")){$("#kfile").click();return}
@@ -830,11 +828,11 @@ document.addEventListener("click",function(e){
   var d=t.closest("[data-del]");if(d){var k=loadK();k.tarife.splice(+d.dataset.del,1);saveK(k);renderKosten();return}
   var kb=t.closest("[data-kbase]");if(kb){kbase=kb.dataset.kbase;renderKosten();return}
   var md=t.closest("[data-kmode]");if(md){kmode=md.dataset.kmode;renderKosten();return}
-  if(t.closest("#a-add"))addTarif();
 });
 document.addEventListener("change",function(e){
   var t=e.target;
   if(t.id==="kfile")importKosten(t.files[0]);
+  if(t.id==="st1"||t.id==="st2"){var sv=num(t.value),ks=loadK();ks[t.id==="st1"?"steuer1":"steuer2"]=sv!=null&&sv>=0&&sv<=10?sv:undefined;saveK(ks);renderKosten()}
   if(t.hasAttribute&&t.hasAttribute("data-kyear")){kyear=+t.value;renderKosten()}
   if(t.id==="kkwh"){var v=num(t.value.replace(/\./g,""));kkwh=v>0?Math.round(v):null;renderKosten()}
 });
