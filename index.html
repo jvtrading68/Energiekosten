@@ -649,7 +649,7 @@ async function importKosten(file){
     if(!n)throw new Error("format");
     var old=loadK(),own=old?old.tarife.filter(function(t){return t.own}):[];
     var tarife=(j.tarife||[]).map(cleanTarif).filter(Boolean).concat(own);
-    if(!saveK({steuer1:old?old.steuer1:undefined,steuer2:old?old.steuer2:undefined,stand:String(j.stand||""),monate:m,tarife:tarife,prognose:cleanPrognose(j.prognose),markt:cleanNums(j.markt),wasser:cleanWasser(j.wasser)}))throw new Error("store");
+    if(!saveK({steuer1:old?old.steuer1:undefined,steuer2:old?old.steuer2:undefined,stand:String(j.stand||""),monate:m,tarife:tarife,prognose:cleanPrognose(j.prognose),markt:cleanNums(j.markt),wasser:cleanWasser(j.wasser),wp:cleanWp(j.wp)}))throw new Error("store");
     kmsg="";kyear=null;kkwh=null;
     var wn=j.notizen&&j.notizen.wasser||{};
     for(var wid in wn){var wr=readings[wid];if(wr&&wr.wnote===undefined&&typeof wn[wid]==="string"&&coll)await coll.doc(wid).set(Object.assign({},wr,{wnote:wn[wid],updatedAt:Date.now()}))}
@@ -696,6 +696,52 @@ function wasserKosten(k){
   h+='<div class="card"><h2>Abrechnungen</h2>'+stand+'<div class="tablewrap"><table class="wtab"><thead><tr><th>Datum und Beleg</th><th>Ergebnis</th></tr></thead><tbody>'
    +W.belege.slice().sort(function(p,q){return p.datum<q.datum?1:-1}).map(function(b){var d=b.datum.split("-");return "<tr><td>"+d[2]+"."+d[1]+"."+d[0]+" · "+esc(b.text)+"</td><td>"+(b.betrag==null?"–":(b.betrag<0?"Guthaben ":"Nachzahlung ")+eur(Math.abs(b.betrag),2)+" €")+"</td></tr>"}).join("")
    +"</tbody></table></div>"+W.hinweise.map(function(s){return '<div class="foot">'+esc(s)+"</div>"}).join("")+"</div>";
+  return h;
+}
+var WPFELDER=["ht","nt","brutto","gezahlt","standht","standnt"];
+function cleanWp(w){
+  if(!w||!w.jahre)return null;
+  var o={jahre:{},abschlag:isNum(w.abschlag)?w.abschlag:null,anzahl:isNum(w.anzahl)?w.anzahl:12,hinweise:[]};
+  Object.keys(w.jahre).forEach(function(y){var v=w.jahre[y];if(/^\d{4}$/.test(y)&&v&&WPFELDER.every(function(f){return isNum(v[f])})){var r={};WPFELDER.forEach(function(f){r[f]=v[f]});o.jahre[y]=r}});
+  o.hinweise=(Array.isArray(w.hinweise)?w.hinweise:[]).filter(function(s){return typeof s==="string"});
+  return Object.keys(o.jahre).length?o:null;
+}
+/* Wärmepumpe: Jahresabrechnungen, laufendes Jahr aus den HT/NT-Zählerständen */
+function wpKosten(k){
+  var W=k.wp;
+  if(!W)return '<div class="card"><p class="sub">Auf diesem Gerät fehlen noch die Kosten der Wärmepumpe. Lade die aktuelle Datei „energiekosten-kostendaten.json“ einmal neu.</p><div><button class="btn" type="button" data-kload>Kostendaten neu laden</button></div></div>';
+  var ys=Object.keys(W.jahre).sort().reverse(),y=ys[0],V=W.jahre[y],P=W.jahre[ys[1]];
+  function kwh(v){return v.ht+v.nt}
+  function ct(v){return v.brutto/kwh(v)*100}
+  var h='<div class="tiles">'
+   +'<div class="tile"><span class="lbl">Jahr '+y+'</span><span class="v">'+eur(V.brutto,0)+' <small>€</small></span><span class="d">'+(P?delta(V.brutto,P.brutto)+" zu "+ys[1]:"")+"</span></div>"
+   +'<div class="tile"><span class="lbl">Ø je Monat</span><span class="v">'+eur(V.brutto/12,0)+' <small>€</small></span><span class="d">'+eur(ct(V),1)+" ct/kWh mit Grundpreis</span></div>"
+   +'<div class="tile"><span class="lbl">Verbrauch '+y+'</span><span class="v">'+eur(kwh(V),0)+' <small>kWh</small></span><span class="d">HT '+eur(V.ht,0)+" · NT "+eur(V.nt,0)+"</span></div></div>";
+  function zeile(name,f,d,cls){return "<tr"+(cls?' class="'+cls+'"':"")+"><td>"+name+"</td>"+ys.map(function(yy){return "<td>"+eur(f(W.jahre[yy]),d)+"</td>"}).join("")+"</tr>"}
+  h+='<div class="card"><div class="tablewrap"><table class="wtab"><thead><tr><th></th>'+ys.map(function(yy){return "<th>"+yy+"</th>"}).join("")+"</tr></thead><tbody>"
+   +zeile("HT kWh",function(v){return v.ht},0)
+   +zeile("NT kWh",function(v){return v.nt},0)
+   +zeile("Verbrauch kWh",kwh,0)
+   +zeile("ct/kWh",ct,1)
+   +zeile("Abschläge €",function(v){return v.gezahlt},0)
+   +zeile("Guthaben (−) / Nachzahlung €",function(v){return v.brutto-v.gezahlt},2)
+   +zeile("Kosten €",function(v){return v.brutto},2,"sum")
+   +zeile("Stand HT 31.12.",function(v){return v.standht},0)
+   +zeile("Stand NT 31.12.",function(v){return v.standnt},0)+"</tbody></table></div>"
+   +'<div class="foot">Kosten wie abgerechnet, mit Grundpreis und MwSt.</div>'+W.hinweise.map(function(s){return '<div class="foot">'+esc(s)+"</div>"}).join("")+"</div>";
+  var J=+y+1,a=readings[rid(+y,12)];
+  var da=ids().filter(function(id){var r=readings[id];return parseId(id)[0]===J&&r.ht!=null&&r.nt!=null}).sort();
+  if(a&&a.ht!=null&&a.nt!=null&&da.length){
+    var l=da[da.length-1],lm=parseId(l)[1],dht=readings[l].ht-a.ht,dnt=readings[l].nt-a.nt,bis=(dht+dnt)*ct(V)/100;
+    var t="<p>"+J+" bis "+MONTHS[lm-1]+": HT "+eur(dht,0)+" kWh, NT "+eur(dnt,0)+" kWh, zusammen "+eur(dht+dnt,0)+" kWh. Mit dem Durchschnittspreis "+y+" sind das etwa <b>"+eur(bis,0)+" €</b>.</p>";
+    var jahr=null,vm=da.length>1?readings[da[da.length-2]]:null;
+    if(lm===12)jahr=bis;
+    else if(lm===11&&vm&&parseId(da[da.length-2])[1]===10)jahr=bis+(readings[l].ht-vm.ht+readings[l].nt-vm.nt)*ct(V)/100;
+    if(W.abschlag!=null){
+      var ab=W.abschlag*W.anzahl;t+="<p>Abschläge "+J+": "+W.anzahl+" × "+eur(W.abschlag,0)+" € = "+eur(ab,0)+" €."+(jahr!=null?" Schätzung für das ganze Jahr"+(lm===11?" (Dezember wie November)":"")+": etwa "+eur(jahr,0)+" €, also rund <b>"+eur(Math.abs(jahr-ab),0)+" € "+(jahr>ab?"Nachzahlung":"Guthaben")+"</b>.":"")+"</p>";
+    }
+    h+='<div class="card"><h2>Laufendes Jahr '+J+"</h2>"+t+'<div class="foot">Aus deinen Zählerständen. Der Preis '+J+" kann abweichen.</div></div>";
+  }
   return h;
 }
 function last12(k){
@@ -864,10 +910,10 @@ function curveHide(){document.querySelectorAll(".curvewrap").forEach(function(w)
 function renderKosten(){
   var el=$("#view-kosten"),k=loadK(),msg=kmsg?'<div class="msg err">'+esc(kmsg)+"</div>":"";
   if(!k){el.innerHTML='<div class="app"><div class="card"><h2>Kosten</h2><p class="sub">Auf diesem Gerät sind noch keine Kostendaten. Lade einmal die Datei „energiekosten-kostendaten.json“ aus OneDrive, Ordner Apps/Energiekosten/Kosten. Die Werte bleiben in diesem Browser.</p><button class="btn" type="button" data-kload>Kostendaten laden</button>'+msg+"</div></div>";return}
-  var tabs=[["uebersicht","Übersicht"],["kurve","Preiskurve"],["rechner","Tarifrechner"],["wasser","Wasser"]];
+  var tabs=[["uebersicht","Übersicht"],["kurve","Preiskurve"],["rechner","Tarifrechner"],["wp","Wärmepumpe"],["wasser","Wasser"]];
   var seg='<div class="seg" role="group" aria-label="Ansicht">'+tabs.map(function(t){return '<button type="button" data-kview="'+t[0]+'" aria-pressed="'+(t[0]===kview)+'">'+t[1]+"</button>"}).join("")+"</div>";
-  var o=kview==="uebersicht"?kostenOverview(k):kview==="kurve"?{head:"",body:kostenKurve(k)}:kview==="wasser"?{head:"",body:wasserKosten(k)+'<div><button type="button" class="link" data-kload>Kostendaten neu laden</button></div>'}:null;
-  el.innerHTML='<div class="app"><div class="bar"><div class="row"><h2>'+(kview==="wasser"?"Wasserkosten":"Stromkosten")+'</h2>'+(o?o.head:"")+"</div>"+seg+"</div>"+(o?o.body:kostenRechner(k))
+  var o=kview==="uebersicht"?kostenOverview(k):kview==="kurve"?{head:"",body:kostenKurve(k)}:kview==="wasser"||kview==="wp"?{head:"",body:(kview==="wp"?wpKosten(k):wasserKosten(k))+'<div><button type="button" class="link" data-kload>Kostendaten neu laden</button></div>'}:null;
+  el.innerHTML='<div class="app"><div class="bar"><div class="row"><h2>'+(kview==="wasser"?"Wasserkosten":kview==="wp"?"Wärmepumpe":"Stromkosten")+'</h2>'+(o?o.head:"")+"</div>"+seg+"</div>"+(o?o.body:kostenRechner(k))
    +(o?msg:'<div><button type="button" class="link" data-kload>Kostendaten neu laden</button>'+msg+"</div>")+"</div>";
 }
 document.addEventListener("click",function(e){
