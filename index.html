@@ -696,6 +696,7 @@ function yearCls(yy,years){return years.indexOf(yy)<3?"yc"+(((yy-2024)%3)+3)%3:"
 function curveSvg(series,mode,extra){
   var wide=WIDE.matches,W=wide?chartSize().w:360,H=wide?chartSize().h-24:230,L=wide?48:32,R=wide?46:36,T=10,B=wide?26:22,iw=W-L-R,ih=H-T-B;
   var all=[];series.concat(extra).forEach(function(s){s.v.forEach(function(v){if(v!=null)all.push(v)})});
+  if(!all.length)return null;
   var lo=Math.min.apply(null,all),hi=Math.max.apply(null,all),step=1;
   [1,2,5,10,20,25,50,100,200,500].some(function(f){step=f;return (hi-lo)/f<=5});
   var min=Math.max(0,Math.floor(lo/step)*step),max=Math.ceil(hi/step)*step;if(max<=min)max=min+step;
@@ -759,9 +760,10 @@ function kostenKurve(k){
     return '<div class="tile"><span class="lbl">'+s.y+(n<12?" · "+n+" Monate":"")+'</span><span class="v">'+eur(s.v[lo],dig)+"–"+eur(s.v[hi],dig)+" <small>"+unit+'</small></span><span class="d">günstigster Monat '+MS[lo]+" · teuerster "+MS[hi]+"</span></div>";
   }).join("");
   var seg='<div class="seg mini" role="group" aria-label="Wert">'+[["ct","ct je kWh"],["bp","Börse"],["eur","Betrag €"]].map(function(t){return '<button type="button" data-kmode="'+t[0]+'" aria-pressed="'+(t[0]===mode)+'">'+t[1]+"</button>"}).join("")+"</div>";
+  var svg=curveSvg(series,mode,extra);
   var h='<div class="tiles">'+tiles+"</div>";
   h+='<div class="card chartcard"><div class="curvehead"><div class="legend">'+asc.map(function(s){return '<span><i class="yl '+s.cls+'"></i>'+s.y+"</span>"}).join("")+(prog.length?'<span><i class="yl yprog"></i>Prognose</span>':"")+(mk?'<span><i class="yl ymk"></i>Börsenmittel '+mk.y+"</span>":"")+"</div>"+seg+"</div>"
-    +'<div class="curvewrap">'+curveSvg(series,mode,extra)+'<div class="tip" hidden></div></div></div>';
+    +(svg?'<div class="curvewrap">'+svg+'<div class="tip" hidden></div></div>':'<div class="empty">Auf diesem Gerät fehlen noch die Börsenwerte. Lade die aktuelle Datei „energiekosten-kostendaten.json“ einmal neu.<br><br><button class="btn" type="button" data-kload>Kostendaten neu laden</button></div>')+'</div>';
   h+='<div class="card tablecard"><div class="tablewrap"><table><thead><tr><th>Monat</th>'+asc.slice(-3).map(function(s){return "<th>"+s.y+"</th>"}).join("")+"<th>Ø</th>"+(prog.length?'<th>Progn.</th>':"")+"</tr></thead><tbody>";
   for(var i=0;i<12;i++){
     var sum=0,n=0;asc.forEach(function(s){if(s.v[i]!=null){sum+=s.v[i];n++}});
