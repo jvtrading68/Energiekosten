@@ -128,6 +128,21 @@ td .note{display:block;font-family:var(--f-body);font-weight:400;font-size:12px;
 tr.sum td{font-weight:600;border-top:2px solid var(--ink)}
 .cur-col{font-weight:500}
 .foot{font-size:12.5px;color:var(--muted)}
+.tarif td{font-size:14px}
+.tarif td:first-child{padding-right:8px}
+.tarif td+td{white-space:nowrap;padding-left:8px}
+.tarif i{font-style:normal}
+.tarif .dw{display:none}
+.tarif small{display:block;font-family:var(--f-body);font-weight:400;font-size:12px;color:var(--muted)}
+.tarif td small .up,.tarif td small .down{font-family:var(--f-mono)}
+.tarif tr.me td{background:var(--field);font-weight:600}
+.link{background:none;border:0;padding:0;color:var(--accent);font-size:12px;font-weight:600;text-decoration:underline}
+.addform{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
+.addform .field:first-child{grid-column:1/-1}
+.addform input,.kwh input{height:44px;padding:0 12px}
+.addform .btn,.addform .msg{grid-column:1/-1}
+.addform .btn{height:44px}
+.kwh{max-width:220px}
 /* Tab-Leiste */
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);display:flex;justify-content:center;
   padding:6px max(16px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));z-index:5}
@@ -141,9 +156,9 @@ nav button[aria-current="page"]{color:var(--accent);background:var(--field)}
 @media (min-width:900px) and (pointer:fine){
   body{font-size:16px;padding:16px 32px 20px}
   .app{max-width:1520px;width:100%;gap:12px}
-  header.brand{min-height:56px;padding-right:380px}
+  header.brand{min-height:56px;padding-right:480px}
   .card{padding:22px}
-  nav{position:absolute;top:16px;bottom:auto;left:auto;right:max(32px,calc((100% - 1520px) / 2));width:360px;padding:5px;border:1px solid var(--line);border-radius:14px}
+  nav{position:absolute;top:16px;bottom:auto;left:auto;right:max(32px,calc((100% - 1520px) / 2));width:460px;padding:5px;border:1px solid var(--line);border-radius:14px}
   nav button{flex-direction:row;gap:8px;height:44px;font-size:14px}
   nav button svg{width:18px;height:18px}
   nav button:hover,.seg button:hover,.entry:hover .edit,.btn.ghost:hover{color:var(--accent)}
@@ -179,7 +194,7 @@ nav button[aria-current="page"]{color:var(--accent);background:var(--field)}
   #entriesCard{grid-column:2;grid-row:2/span 2}
   .entries{max-height:max(300px,calc(100vh - 250px));overflow-y:auto;padding-right:10px}
   .entry{padding:8px 0;gap:1px}
-  #view-strom>.app,#view-wasser>.app{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:start}
+  #view-strom>.app,#view-wasser>.app,#view-kosten>.app{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:start}
   .view>.app>*{grid-column:1/-1}
   #view-strom>.app>.chartcard,#view-wasser>.app>.chartcard{grid-column:1}
   #view-strom>.app>.tablecard,#view-wasser>.app>.tablecard{grid-column:2}
@@ -188,6 +203,22 @@ nav button[aria-current="page"]{color:var(--accent);background:var(--field)}
   .tile{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:4px 16px;padding:10px 20px}
   .tile .v{font-size:24px}
   .chartcard,.tablecard{padding:14px 20px;gap:10px}
+  #view-kosten>.app>.chartcard{grid-column:1;align-self:stretch}
+  #view-kosten>.app>.tablecard{grid-column:2}
+  #view-kosten>.app>.tiles{grid-template-columns:repeat(3,1fr)}
+  .addform{grid-template-columns:minmax(0,3fr) repeat(3,minmax(0,1fr)) auto}
+  .addform .field:first-child{grid-column:auto}
+  .addform .btn{grid-column:auto;padding:0 22px;width:auto}
+  .tarif small{display:inline;margin-left:10px}
+  .tarif td{padding:6px 0}
+  .tarif .dw{display:inline}
+  .tarif .vz{display:none}
+  .tarif th{padding-bottom:4px}
+  #view-kosten .field.kwh{flex-direction:row;align-items:center;gap:12px;max-width:none}
+  #view-kosten .field.kwh input{width:120px;height:36px}
+  #view-kosten .addform input,#view-kosten .addform .btn{height:38px}
+  #view-kosten .msg:empty{display:none}
+  #view-kosten h2{font-size:19px}
   .tablecard th{padding-bottom:5px}
   .tablecard td{padding:clamp(3px,calc((100vh - 660px) / 27 + 3px),12px) 0;line-height:1.35}
   #view-strom>.app>.chartcard,#view-wasser>.app>.chartcard{align-self:stretch}
@@ -202,7 +233,7 @@ nav button[aria-current="page"]{color:var(--accent);background:var(--field)}
     <svg class="logo" viewBox="0 0 1024 1024" role="img" aria-label="Energiekosten Logo"><rect width="1024" height="1024" rx="228" fill="#0E6B5D"/><circle cx="512" cy="512" r="380" fill="#F2F5F4"/><path d="M448 262 L292 546 L404 546 L368 724 L540 432 L424 432 Z" fill="#D98E0B" stroke="#D98E0B" stroke-width="18" stroke-linejoin="round"/><path d="M644 302 C644 302 546 420 546 526 A98 98 0 0 0 742 526 C742 420 644 302 644 302 Z" fill="#2B6CB0" stroke="#2B6CB0" stroke-width="10" stroke-linejoin="round"/></svg>
     <div>
       <h1>Energiekosten</h1>
-      <p class="sub">Zählerstände erfassen, Verbrauch vergleichen.</p>
+      <p class="sub">Zählerstände erfassen, Verbrauch und Kosten vergleichen.</p>
     </div>
   </header>
 
@@ -277,12 +308,15 @@ nav button[aria-current="page"]{color:var(--accent);background:var(--field)}
 
   <section id="view-strom" class="view v-strom" hidden></section>
   <section id="view-wasser" class="view v-wasser" hidden></section>
+  <section id="view-kosten" class="view v-strom" hidden></section>
+  <input id="kfile" type="file" hidden>
 </div>
 
 <nav aria-label="Bereiche"><div class="in">
   <button type="button" data-tab="erfassen"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>Erfassen</button>
   <button type="button" data-tab="strom"><svg viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6l1-7z"/></svg>Strom</button>
   <button type="button" data-tab="wasser"><svg viewBox="0 0 24 24"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z"/></svg>Wasser</button>
+  <button type="button" data-tab="kosten"><svg viewBox="0 0 24 24"><path d="M17 6.5A6.5 6.5 0 1 0 17 17.500"/><path d="M4 10h9M4 14h8"/></svg>Kosten</button>
 </div></nav>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -516,7 +550,117 @@ function renderView(kind){
   html+='<div class="foot">Ø = Mittel der anderen Jahre mit Daten ('+ny+" Jahre). Verbrauch = Stand dieses Monats minus Stand des Vormonats.</div></div></div>";
   el.innerHTML=html;
 }
-function renderViews(){renderView("strom");renderView("wasser")}
+function renderViews(){renderView("strom");renderView("wasser");renderKosten()}
+
+/* ---------- Kosten und Tarifrechner ---------- */
+var KEY_KOSTEN="energiekosten.kosten.v1",kview="uebersicht",kyear=null,kkwh=null,kmsg="";
+function loadK(){try{var s=localStorage.getItem(KEY_KOSTEN);return s?JSON.parse(s):null}catch(e){return null}}
+function saveK(k){try{localStorage.setItem(KEY_KOSTEN,JSON.stringify(k));return true}catch(e){return false}}
+function eur(n,d){return n==null?"–":n.toLocaleString("de-DE",{minimumFractionDigits:d==null?2:d,maximumFractionDigits:d==null?2:d})}
+function isNum(v){return typeof v==="number"&&isFinite(v)}
+function cleanTarif(t){
+  if(!t||typeof t.name!=="string"||!isNum(t.ap)||!isNum(t.gp))return null;
+  return {name:t.name,ap:t.ap,gp:t.gp,bonus:isNum(t.bonus)?t.bonus:0,quelle:typeof t.quelle==="string"?t.quelle:"",own:!!t.own};
+}
+async function importKosten(file){
+  if(!file)return;
+  try{
+    var j=JSON.parse(await file.text());
+    if(!j||j.type!=="kosten"||!j.monate)throw new Error("format");
+    var m={},n=0;
+    Object.keys(j.monate).forEach(function(id){var v=j.monate[id];if(/^\d{4}-\d{2}$/.test(id)&&v&&isNum(v.eur)&&isNum(v.kwh)&&isNum(v.grund)){m[id]={eur:v.eur,kwh:v.kwh,grund:v.grund};n++}});
+    if(!n)throw new Error("format");
+    var old=loadK(),own=old?old.tarife.filter(function(t){return t.own}):[];
+    var tarife=(j.tarife||[]).map(cleanTarif).filter(Boolean).concat(own);
+    if(!saveK({stand:String(j.stand||""),monate:m,tarife:tarife}))throw new Error("store");
+    kmsg="";kyear=null;kkwh=null;
+  }catch(e){kmsg="Die Datei konnte nicht gelesen werden. Wähle die Datei „energiekosten-kostendaten.json“."}
+  $("#kfile").value="";renderKosten();
+}
+function last12(k){
+  var l=Object.keys(k.monate).sort().slice(-12),o={eur:0,kwh:0,grund:0,n:l.length,von:l[0],bis:l[l.length-1]};
+  l.forEach(function(id){var v=k.monate[id];o.eur+=v.eur;o.kwh+=v.kwh;o.grund+=v.grund});
+  return o;
+}
+function diffTxt(d){
+  var r=Math.round(d);if(r===0)return "wie Tibber";
+  return '<span class="'+(r<0?"down":"up")+'">'+'<i class="vz">'+(r<0?"−":"+")+"</i>"+eur(Math.abs(r),0)+" €"+'<i class="dw"> '+(r<0?"günstiger":"teurer")+"</i></span>";
+}
+function kostenOverview(k){
+  var years=[];Object.keys(k.monate).forEach(function(id){var y=parseId(id)[0];if(years.indexOf(y)<0)years.push(y)});
+  years.sort(function(a,b){return b-a});
+  var y=kyear&&years.indexOf(kyear)>=0?kyear:years[0],py=y-1,cur=[],prev=[],i;
+  function get(yy,m){return k.monate[rid(yy,m)]||null}
+  for(i=1;i<=12;i++){var a=get(y,i),b=get(py,i);cur.push(a?a.eur:null);prev.push(b?b.eur:null)}
+  var N=0;cur.forEach(function(v,idx){if(v!=null)N=idx+1});
+  var sum=0,kwh=0,cc=0,cp=0,common=0,months=0;
+  for(i=0;i<N;i++){if(cur[i]==null)continue;sum+=cur[i];kwh+=get(y,i+1).kwh;months++;if(prev[i]!=null){cc+=cur[i];cp+=prev[i];common++}}
+  var L=last12(k),lastR=get(y,N);
+  var vgl=common?delta(cc,cp)+" zu "+py+(common<months?" ("+common+" gleiche Monate)":""):"kein Vorjahr";
+  var sel=years.length>1?'<select data-kyear aria-label="Jahr">'+years.map(function(yy){return "<option"+(yy===y?" selected":"")+">"+yy+"</option>"}).join("")+"</select>":"";
+  var h='<div class="tiles">'
+   +'<div class="tile"><span class="lbl">Jahr '+y+'</span><span class="v">'+eur(sum,0)+' <small>€</small></span><span class="d">bis '+MS[N-1]+" · "+vgl+"</span></div>"
+   +'<div class="tile"><span class="lbl">'+MONTHS[N-1]+'</span><span class="v">'+eur(cur[N-1],0)+' <small>€</small></span><span class="d">'+eur(lastR.eur/lastR.kwh*100,1)+" ct/kWh"+(prev[N-1]!=null?" · "+delta(cur[N-1],prev[N-1])+" zu "+py:"")+"</span></div>"
+   +'<div class="tile"><span class="lbl">Ø je Monat</span><span class="v">'+eur(L.eur/L.n,0)+' <small>€</small></span><span class="d">letzte '+L.n+" Rechnungen · "+eur(L.eur/L.kwh*100,1)+" ct/kWh</span></div></div>";
+  h+='<div class="card chartcard"><div class="legend"><span><i class="leg-cur"></i>'+y+'</span><span><i class="leg-prev"></i>'+py+"</span><span>€ pro Monat</span></div>"+chart(cur,prev,0)+"</div>";
+  h+='<div class="card tablecard"><div class="tablewrap"><table><thead><tr><th>Monat</th><th>'+y+" €</th><th>"+py+" €</th><th>ct/kWh</th></tr></thead><tbody>";
+  for(i=0;i<12;i++){
+    var r=get(y,i+1),c=function(v,d){return v==null?'<td class="na">–</td>':"<td>"+eur(v,d)+"</td>"};
+    h+="<tr><td>"+MONTHS[i]+"</td>"+c(cur[i])+c(prev[i])+c(r?r.eur/r.kwh*100:null,1)+"</tr>";
+  }
+  var ps=0,pn=0;for(i=0;i<N;i++)if(prev[i]!=null){ps+=prev[i];pn++}
+  h+='<tr class="sum"><td>Summe bis '+MS[N-1]+"</td><td>"+eur(sum)+"</td><td>"+(pn?eur(ps):"–")+"</td><td>"+eur(sum/kwh*100,1)+"</td></tr></tbody></table></div>";
+  h+='<div class="foot">Nur Normalstrom (Tibber). Rechnungsbeträge mit Grundgebühr und MwSt.'+(pn&&pn<N?" Für "+py+" liegen bis "+MS[N-1]+" nur "+pn+" Monate vor.":"")+' <button type="button" class="link" data-kload>Kostendaten neu laden</button></div></div>';
+  return {head:sel,body:h};
+}
+function kostenRechner(k){
+  var L=last12(k),x=kkwh||Math.round(L.kwh),varCt=(L.eur-L.grund)/L.kwh,tib=L.grund*12/L.n+varCt*x;
+  var rows=k.tarife.map(function(t,i){var y2=t.ap/100*x+t.gp*12;return {t:t,i:i,y2:y2,y1:y2-t.bonus}}).sort(function(a,b){return a.y1-b.y1});
+  var h='<div class="card"><div class="row"><div class="field kwh"><label for="kkwh">Jahresverbrauch (kWh)</label><input id="kkwh" inputmode="numeric" autocomplete="off" value="'+x+'"></div>'
+   +'<span class="hint">Letzte '+L.n+" Rechnungen ("+lbl(L.von)+" bis "+lbl(L.bis)+"): <b>"+eur(L.eur)+" €</b> für <b>"+eur(L.kwh,0)+" kWh</b></span></div>";
+  h+='<div class="tablewrap"><table class="tarif"><thead><tr><th>Anbieter</th><th>1. Jahr</th><th>ab 2. Jahr</th></tr></thead><tbody>';
+  h+='<tr class="me"><td>Tibber (heute)<small>'+eur(tib/x*100,1)+" ct/kWh im Schnitt, alles eingerechnet</small></td><td>"+eur(tib,0)+" €</td><td>"+eur(tib,0)+" €</td></tr>";
+  rows.forEach(function(r){var t=r.t;
+    h+="<tr><td>"+esc(t.name)+"<small>"+eur(t.ap)+" ct · "+eur(t.gp)+" €/Monat"+(t.bonus?" · Bonus "+eur(t.bonus,0)+" €":"")+(t.own?' · <button type="button" class="link" data-del="'+r.i+'">Entfernen</button>':"")+"</small></td>"
+     +"<td>"+eur(r.y1,0)+" €<small>"+diffTxt(r.y1-tib)+"</small></td><td>"+eur(r.y2,0)+" €<small>"+diffTxt(r.y2-tib)+"</small></td></tr>";
+  });
+  h+="</tbody></table></div>";
+  h+='<div class="foot">Tibber ist ein Börsentarif: Der Vergleich rechnet mit deinem bisherigen Durchschnitt, künftige Preise können höher oder niedriger sein. Vorgemerkte Angebote Stand 07.12.2026 von stromvermittlung.de, Grundversorgung laut Preisblatt 2026. Boni wurden dort für 3.500 kWh angegeben. Vor einem Wechsel Preis, Bonus und Preisgarantie beim Anbieter prüfen.</div></div>';
+  h+='<div class="card"><h2>Eigenes Angebot eintragen</h2><div class="addform">'
+   +'<div class="field"><label for="a-name">Anbieter / Tarif</label><input id="a-name" autocomplete="off"></div>'
+   +'<div class="field"><label for="a-ap">ct je kWh</label><input id="a-ap" inputmode="decimal" autocomplete="off"></div>'
+   +'<div class="field"><label for="a-gp">€ Grund/Monat</label><input id="a-gp" inputmode="decimal" autocomplete="off"></div>'
+   +'<div class="field"><label for="a-bonus">Bonus €</label><input id="a-bonus" inputmode="decimal" autocomplete="off"></div>'
+   +'<button class="btn" type="button" id="a-add">Hinzufügen</button><div class="msg err" id="a-msg" role="status"></div></div></div>';
+  return h;
+}
+function renderKosten(){
+  var el=$("#view-kosten"),k=loadK(),msg=kmsg?'<div class="msg err">'+esc(kmsg)+"</div>":"";
+  if(!k){el.innerHTML='<div class="app"><div class="card"><h2>Kosten</h2><p class="sub">Auf diesem Gerät sind noch keine Kostendaten. Lade einmal die Datei „energiekosten-kostendaten.json“ aus OneDrive, Ordner Apps/Energiekosten/Kosten. Die Werte bleiben in diesem Browser.</p><button class="btn" type="button" data-kload>Kostendaten laden</button>'+msg+"</div></div>";return}
+  var tabs=[["uebersicht","Übersicht"],["rechner","Tarifrechner"]];
+  var seg='<div class="seg" role="group" aria-label="Ansicht">'+tabs.map(function(t){return '<button type="button" data-kview="'+t[0]+'" aria-pressed="'+(t[0]===kview)+'">'+t[1]+"</button>"}).join("")+"</div>";
+  var o=kview==="uebersicht"?kostenOverview(k):null;
+  el.innerHTML='<div class="app"><div class="bar"><div class="row"><h2>Stromkosten</h2>'+(o?o.head:"")+"</div>"+seg+"</div>"+(o?o.body:kostenRechner(k))
+   +(o?msg:'<div><button type="button" class="link" data-kload>Kostendaten neu laden</button>'+msg+"</div>")+"</div>";
+}
+function addTarif(){
+  var k=loadK(),name=$("#a-name").value.trim(),ap=num($("#a-ap").value),gp=num($("#a-gp").value),bonus=num($("#a-bonus").value);
+  if(!name||ap==null||gp==null||isNaN(ap)||isNaN(gp)||ap<=0||gp<0||(bonus!=null&&isNaN(bonus))){$("#a-msg").textContent="Bitte Name, ct je kWh und Grundpreis eingeben.";return}
+  k.tarife.push({name:name,ap:ap,gp:gp,bonus:bonus||0,quelle:"",own:true});saveK(k);renderKosten();
+}
+document.addEventListener("click",function(e){
+  var t=e.target;
+  if(t.closest("[data-kload]")){$("#kfile").click();return}
+  var v=t.closest("[data-kview]");if(v){kview=v.dataset.kview;renderKosten();return}
+  var d=t.closest("[data-del]");if(d){var k=loadK();k.tarife.splice(+d.dataset.del,1);saveK(k);renderKosten();return}
+  if(t.closest("#a-add"))addTarif();
+});
+document.addEventListener("change",function(e){
+  var t=e.target;
+  if(t.id==="kfile")importKosten(t.files[0]);
+  if(t.hasAttribute&&t.hasAttribute("data-kyear")){kyear=+t.value;renderKosten()}
+  if(t.id==="kkwh"){var v=num(t.value.replace(/\./g,""));kkwh=v>0?Math.round(v):null;renderKosten()}
+});
 
 /* ---------- Excel-Export ---------- */
 var downloads={save:async function(r){
@@ -622,7 +766,7 @@ function localDb(){
 }
 
 /* ---------- Navigation und Start ---------- */
-var TABS=["erfassen","strom","wasser"];
+var TABS=["erfassen","strom","wasser","kosten"];
 function showTab(){
   var h=(location.hash||"").replace("#","");if(TABS.indexOf(h)<0)h="erfassen";
   TABS.forEach(function(t){$("#view-"+t).hidden=t!==h});
