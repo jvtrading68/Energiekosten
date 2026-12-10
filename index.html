@@ -142,6 +142,7 @@ tr.sum td{font-weight:600;border-top:2px solid var(--ink)}
 .tarif small{display:block;font-family:var(--f-body);font-weight:400;font-size:12px;color:var(--muted)}
 .tarif td small .up,.tarif td small .down{font-family:var(--f-mono)}
 .tarif tr.me td{background:var(--field);font-weight:600}
+.tarif a.link{white-space:nowrap}
 .link{background:none;border:0;padding:0;color:var(--accent);font-size:12px;font-weight:600;text-decoration:underline}
 .addform{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
 .addform .field:first-child{grid-column:1/-1}
@@ -591,9 +592,11 @@ function loadK(){try{var s=localStorage.getItem(KEY_KOSTEN);return s?JSON.parse(
 function saveK(k){try{localStorage.setItem(KEY_KOSTEN,JSON.stringify(k));return true}catch(e){return false}}
 function eur(n,d){return n==null?"–":n.toLocaleString("de-DE",{minimumFractionDigits:d==null?2:d,maximumFractionDigits:d==null?2:d})}
 function isNum(v){return typeof v==="number"&&isFinite(v)}
+function cleanUrl(u){return typeof u==="string"&&/^https:\/\/[^\s"'<>]+$/.test(u)?u:""}
+function anbieterLink(u){return u?' · <a class="link" href="'+esc(u)+'" target="_blank" rel="noopener">Zum Anbieter ↗</a>':""}
 function cleanTarif(t){
   if(!t||typeof t.name!=="string"||!isNum(t.ap)||!isNum(t.gp))return null;
-  return {name:t.name,ap:t.ap,gp:t.gp,bonus:isNum(t.bonus)?t.bonus:0,nachlass:isNum(t.nachlass)&&t.nachlass>0?t.nachlass:0,laufzeit:isNum(t.laufzeit)&&t.laufzeit>=0?t.laufzeit:null,bis:/^\d{2}\.\d{2}\.\d{4}$/.test(t.bis)?t.bis:"",quelle:typeof t.quelle==="string"?t.quelle:"",own:!!t.own};
+  return {name:t.name,ap:t.ap,gp:t.gp,bonus:isNum(t.bonus)?t.bonus:0,nachlass:isNum(t.nachlass)&&t.nachlass>0?t.nachlass:0,laufzeit:isNum(t.laufzeit)&&t.laufzeit>=0?t.laufzeit:null,bis:/^\d{2}\.\d{2}\.\d{4}$/.test(t.bis)?t.bis:"",quelle:typeof t.quelle==="string"?t.quelle:"",own:!!t.own,url:cleanUrl(t.url)};
 }
 function cleanNums(o){var r={};Object.keys(o||{}).forEach(function(id){if(isNum(o[id]))r[id]=o[id]});return r}
 function cleanPrognose(p){
@@ -690,9 +693,9 @@ function kostenRechner(k){
    +(A?'<div class="seg mini" role="group" aria-label="Vergleich mit">'+[["prog","Tibber-Prognose 12 Monate"],["hist","Tibber letzte 12 Rechnungen"]].map(function(t){return '<button type="button" data-kbase="'+t[0]+'" aria-pressed="'+(t[0]===kbase)+'">'+t[1]+"</button>"}).join("")+"</div>":"")
    +(useA?"":'<span class="hint">Letzte '+L.n+" Rechnungen ("+lbl(L.von)+" bis "+lbl(L.bis)+"): <b>"+eur(L.eur)+" €</b> für <b>"+eur(L.kwh,0)+" kWh</b></span>")+"</div>";
   h+='<div class="tablewrap"><table class="tarif"><thead><tr><th>Anbieter</th><th>1. Jahr</th><th>ab 2. Jahr</th></tr></thead><tbody>';
-  h+='<tr class="me"><td>'+(useA?"Tibber (Prognose)":"Tibber (bisher)")+bindung(0)+"<small>"+eur(tib/x*100,1)+" ct/kWh im Schnitt"+(useA?" · "+lbl(A.von)+" bis "+lbl(A.bis):"")+"</small></td><td>"+eur(tib,0)+" €</td><td>"+eur(tib,0)+" €</td></tr>";
+  h+='<tr class="me"><td>'+(useA?"Tibber (Prognose)":"Tibber (bisher)")+bindung(0)+"<small>"+eur(tib/x*100,1)+" ct/kWh im Schnitt"+(useA?" · "+lbl(A.von)+" bis "+lbl(A.bis):"")+anbieterLink("https://tibber.com/de")+"</small></td><td>"+eur(tib,0)+" €</td><td>"+eur(tib,0)+" €</td></tr>";
   rows.forEach(function(r){var t=r.t;
-    h+="<tr"+(t.laufzeit>=24?' class="lang"':"")+"><td>"+esc(t.name)+bindung(t.laufzeit,t.bis)+"<small>"+eur(t.ap)+" ct"+(t.nachlass?" (1. Jahr, danach "+eur(t.ap+t.nachlass)+")":"")+" · "+eur(t.gp)+" €/Monat"+(t.bonus?" · Bonus "+eur(t.bonus,0)+" €":"")+(t.own?' · <button type="button" class="link" data-del="'+r.i+'">Entfernen</button>':"")+"</small></td>"
+    h+="<tr"+(t.laufzeit>=24?' class="lang"':"")+"><td>"+esc(t.name)+bindung(t.laufzeit,t.bis)+"<small>"+eur(t.ap)+" ct"+(t.nachlass?" (1. Jahr, danach "+eur(t.ap+t.nachlass)+")":"")+" · "+eur(t.gp)+" €/Monat"+(t.bonus?" · Bonus "+eur(t.bonus,0)+" €":"")+anbieterLink(cleanUrl(t.url))+(t.own?' · <button type="button" class="link" data-del="'+r.i+'">Entfernen</button>':"")+"</small></td>"
      +"<td>"+eur(r.y1,0)+" €<small>"+diffTxt(r.y1-tib)+"</small></td>"+(t.bis?'<td class="na">offen<small>neuer Preis</small></td>':"<td>"+eur(r.y2,0)+" €<small>"+diffTxt(r.y2-tib)+"</small></td>")+"</tr>";
   });
   h+="</tbody></table></div>";
@@ -703,6 +706,7 @@ function kostenRechner(k){
    +'<div class="field"><label for="a-gp">€ Grund/Monat</label><input id="a-gp" inputmode="decimal" autocomplete="off"></div>'
    +'<div class="field"><label for="a-bonus">Bonus €</label><input id="a-bonus" inputmode="decimal" autocomplete="off"></div>'
    +'<div class="field"><label for="a-lz">Bindung Monate</label><input id="a-lz" inputmode="numeric" autocomplete="off"></div>'
+   +'<div class="field"><label for="a-url">Link (optional)</label><input id="a-url" inputmode="url" autocomplete="off" placeholder="https://…"></div>'
    +'<button class="btn" type="button" id="a-add">Hinzufügen</button><div class="msg err" id="a-msg" role="status"></div></div></div>';
   return h;
 }
@@ -817,7 +821,7 @@ function renderKosten(){
 function addTarif(){
   var k=loadK(),name=$("#a-name").value.trim(),ap=num($("#a-ap").value),gp=num($("#a-gp").value),bonus=num($("#a-bonus").value),lz=num($("#a-lz").value);
   if(!name||ap==null||gp==null||isNaN(ap)||isNaN(gp)||ap<=0||gp<0||(bonus!=null&&isNaN(bonus))){$("#a-msg").textContent="Bitte Name, ct je kWh und Grundpreis eingeben.";return}
-  k.tarife.push({name:name,ap:ap,gp:gp,bonus:bonus||0,laufzeit:lz!=null&&lz>=0?lz:null,quelle:"",own:true});saveK(k);renderKosten();
+  k.tarife.push({name:name,ap:ap,gp:gp,bonus:bonus||0,laufzeit:lz!=null&&lz>=0?lz:null,quelle:"",own:true,url:cleanUrl($("#a-url").value.trim())});saveK(k);renderKosten();
 }
 document.addEventListener("click",function(e){
   var t=e.target;
