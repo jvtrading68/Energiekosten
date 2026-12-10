@@ -102,6 +102,7 @@ button{font:inherit;cursor:pointer}
 .seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .row select{width:auto;min-width:96px;height:40px}
+.bar{display:contents}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .tile{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:2px;min-width:0}
 .tile .v{font-family:var(--f-mono);font-size:26px;font-weight:500;font-variant-numeric:tabular-nums;line-height:1.15;overflow-wrap:anywhere}
@@ -138,11 +139,11 @@ nav button[aria-current="page"]{color:var(--accent);background:var(--field)}
 .filebtn{display:flex;align-items:center;justify-content:center;cursor:pointer}
 /* Laptop/PC: breite Ansicht. Nur mit Maus/Trackpad, iPhone und iPad bleiben wie bisher. */
 @media (min-width:900px) and (pointer:fine){
-  body{font-size:16px;padding:28px 32px 48px}
-  .app{max-width:1200px;width:100%;gap:20px}
+  body{font-size:16px;padding:16px 32px 20px}
+  .app{max-width:1200px;width:100%;gap:12px}
   header.brand{min-height:56px;padding-right:380px}
   .card{padding:22px}
-  nav{position:absolute;top:28px;bottom:auto;left:auto;right:max(32px,calc((100% - 1200px) / 2));width:360px;padding:5px;border:1px solid var(--line);border-radius:14px}
+  nav{position:absolute;top:16px;bottom:auto;left:auto;right:max(32px,calc((100% - 1200px) / 2));width:360px;padding:5px;border:1px solid var(--line);border-radius:14px}
   nav button{flex-direction:row;gap:8px;height:44px;font-size:14px}
   nav button svg{width:18px;height:18px}
   nav button:hover,.seg button:hover,.entry:hover .edit,.btn.ghost:hover{color:var(--accent)}
@@ -165,13 +166,18 @@ nav button[aria-current="page"]{color:var(--accent);background:var(--field)}
   #exportCard .btn{height:44px;font-size:14px;font-weight:500;letter-spacing:normal;text-transform:none}
   #exportCard .msg:empty{display:none}
   .entries{max-height:640px;overflow-y:auto;padding-right:10px}
-  #view-strom>.app,#view-wasser>.app{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:start}
+  #view-strom>.app,#view-wasser>.app{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:start}
   .view>.app>*{grid-column:1/-1}
   #view-strom>.app>.chartcard,#view-wasser>.app>.chartcard{grid-column:1}
   #view-strom>.app>.tablecard,#view-wasser>.app>.tablecard{grid-column:2}
-  .row{justify-content:flex-start;gap:20px}
-  .tile{padding:18px 22px}
-  .tile .v{font-size:32px}
+  .bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px 32px}
+  .row{justify-content:flex-start;gap:16px}
+  .tile{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:4px 16px;padding:10px 20px}
+  .tile .v{font-size:24px}
+  .chartcard,.tablecard{padding:14px 20px;gap:10px}
+  .tablecard th{padding-bottom:5px}
+  .tablecard td{padding:4px 0;line-height:1.35}
+  .tablecard td .note{display:inline;margin-left:10px;max-width:none}
   svg.chart text{font-size:12px}
 }
 </style></head><body>
@@ -437,7 +443,7 @@ function niceMax(v){
   return {step:step,max:step*Math.ceil(v/step)};
 }
 function chart(cur,prev,dig){
-  var wide=WIDE.matches,W=wide?720:360,H=wide?380:190,L=wide?48:38,R=6,T=10,B=wide?26:22,iw=W-L-R,ih=H-T-B;
+  var wide=WIDE.matches,W=wide?720:360,H=wide?370:190,L=wide?48:38,R=6,T=10,B=wide?26:22,iw=W-L-R,ih=H-T-B;
   var vals=cur.concat(prev).filter(function(v){return v!=null});
   var sc=niceMax(Math.max.apply(null,vals.length?vals:[0]));
   var gw=iw/12,bw=Math.min(wide?20:10,gw*.36),svg='<svg class="chart" viewBox="0 0 '+W+" "+H+'" role="img" aria-label="Monatsverbrauch im Vergleich zum Vorjahr">';
@@ -465,10 +471,11 @@ function renderView(kind){
   var N=0;cur.forEach(function(v,idx){if(v!=null)N=idx+1});
   var sCur=0,sPrev=0,sAvg=0;
   for(i=0;i<N;i++){if(cur[i]!=null)sCur+=cur[i];if(prev[i]!=null)sPrev+=prev[i];if(avg[i]!=null)sAvg+=avg[i]}
-  var html='<div class="app"><div class="row"><h2>'+V.title+"</h2>";
+  var html='<div class="app"><div class="bar"><div class="row"><h2>'+V.title+"</h2>";
   if(years.length>1){html+='<label class="lbl" for="yr-'+kind+'" style="display:none">Jahr</label><select id="yr-'+kind+'" data-year="'+kind+'" aria-label="Jahr">'+years.map(function(yy){return '<option value="'+yy+'"'+(yy===y?" selected":"")+">"+yy+"</option>"}).join("")+"</select>"}
   html+="</div>";
   if(V.metrics.length>1){html+='<div class="seg" role="group" aria-label="Zähler">'+V.metrics.map(function(m){return '<button type="button" data-metric="'+kind+":"+m[0]+'" aria-pressed="'+(m[0]===k)+'">'+m[1]+"</button>"}).join("")+"</div>"}
+  html+="</div>";
   if(N===0){
     html+='<div class="card"><div class="empty">Für '+y+" gibt es noch keinen Verbrauch. Erfasse zwei Zählerstände hintereinander, dann erscheint er hier.</div></div></div>";
     el.innerHTML=html;return;
