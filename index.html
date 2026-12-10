@@ -20,7 +20,7 @@ body{margin:0}
   --bg:#F2F5F4; --surface:#FFFFFF; --ink:#16201F; --muted:#5B6866; --line:#DAE1DF; --field:#F7F9F8;
   --accent:#0E6B5D; --on-accent:#FFFFFF;
   --strom:#B8730A; --wasser:#2B6CB0; --prev:#B9C3C1;
-  --good:#2F7D4F; --bad:#B3392F;
+  --good:#2F7D4F; --bad:#B3392F; --y0:#257de0; --y1:#00b894; --y2:#f47230;
   --f-display:"Bricolage Grotesque","Trebuchet MS",sans-serif;
   --f-body:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
   --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
@@ -31,14 +31,14 @@ body{margin:0}
     --bg:#0F1615; --surface:#182120; --ink:#E7EFED; --muted:#98A7A4; --line:#2A3634; --field:#121A19;
     --accent:#3FB8A3; --on-accent:#06201B;
     --strom:#E3A23A; --wasser:#6BA6E6; --prev:#4A5755;
-    --good:#6CC48F; --bad:#F08A7E; color-scheme:dark;
+    --good:#6CC48F; --bad:#F08A7E; --y0:#338ced; --y1:#00a888; --y2:#e76624; color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
   --bg:#0F1615; --surface:#182120; --ink:#E7EFED; --muted:#98A7A4; --line:#2A3634; --field:#121A19;
   --accent:#3FB8A3; --on-accent:#06201B;
   --strom:#E3A23A; --wasser:#6BA6E6; --prev:#4A5755;
-  --good:#6CC48F; --bad:#F08A7E; color-scheme:dark;
+  --good:#6CC48F; --bad:#F08A7E; --y0:#338ced; --y1:#00a888; --y2:#e76624; color-scheme:dark;
 }
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.45;
@@ -153,6 +153,20 @@ nav button[aria-current="page"]{color:var(--accent);background:var(--field)}
 @media (prefers-reduced-motion:no-preference){button{transition:background .15s,color .15s}}
 .filebtn{display:flex;align-items:center;justify-content:center;cursor:pointer}
 /* Laptop/PC: breite Ansicht. Nur mit Maus/Trackpad, iPhone und iPad bleiben wie bisher. */
+.curvehead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
+.curvehead .legend{flex-wrap:wrap}
+.seg.mini button{height:32px;padding:0 12px;font-size:13px}
+.legend i.yl{display:inline-block;width:16px;height:3px;border-radius:2px;vertical-align:middle;background:currentColor}
+.yc0{color:var(--y0)} .yc1{color:var(--y1)} .yc2{color:var(--y2)} .yco{color:var(--muted)}
+.curvewrap{position:relative}
+svg.chart .ln{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+svg.chart .ln.latest{stroke-width:3}
+svg.chart .ln.yco{stroke-dasharray:5 4}
+svg.chart .pt{fill:currentColor;stroke:var(--surface);stroke-width:2}
+svg.chart .cross{stroke:var(--muted);stroke-width:1;visibility:hidden}
+svg.chart .hit{fill:transparent}
+.tip{position:absolute;top:6px;z-index:3;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.5;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.tip i{display:inline-block;width:10px;height:3px;margin-right:6px;vertical-align:middle;background:currentColor}
 @media (min-width:900px) and (pointer:fine){
   body{font-size:16px;padding:16px 32px 20px}
   .app{max-width:1520px;width:100%;gap:12px}
@@ -553,7 +567,7 @@ function renderView(kind){
 function renderViews(){renderView("strom");renderView("wasser");renderKosten()}
 
 /* ---------- Kosten und Tarifrechner ---------- */
-var KEY_KOSTEN="energiekosten.kosten.v1",kview="uebersicht",kyear=null,kkwh=null,kmsg="";
+var KEY_KOSTEN="energiekosten.kosten.v1",kview="uebersicht",kyear=null,kkwh=null,kmsg="",kmode="ct";
 function loadK(){try{var s=localStorage.getItem(KEY_KOSTEN);return s?JSON.parse(s):null}catch(e){return null}}
 function saveK(k){try{localStorage.setItem(KEY_KOSTEN,JSON.stringify(k));return true}catch(e){return false}}
 function eur(n,d){return n==null?"–":n.toLocaleString("de-DE",{minimumFractionDigits:d==null?2:d,maximumFractionDigits:d==null?2:d})}
@@ -634,12 +648,75 @@ function kostenRechner(k){
    +'<button class="btn" type="button" id="a-add">Hinzufügen</button><div class="msg err" id="a-msg" role="status"></div></div></div>';
   return h;
 }
+function priceVal(r,mode){return !r?null:mode==="eur"?r.eur:r.kwh>0?r.eur/r.kwh*100:null}
+function yearCls(yy,years){return years.indexOf(yy)<3?"yc"+(((yy-2024)%3)+3)%3:"yco"}
+function curveSvg(series,mode){
+  var wide=WIDE.matches,W=wide?chartSize().w:360,H=wide?chartSize().h-24:230,L=wide?48:32,R=wide?46:36,T=10,B=wide?26:22,iw=W-L-R,ih=H-T-B;
+  var all=[];series.forEach(function(s){s.v.forEach(function(v){if(v!=null)all.push(v)})});
+  var lo=Math.min.apply(null,all),hi=Math.max.apply(null,all),step=1;
+  [1,2,5,10,20,25,50,100,200,500].some(function(f){step=f;return (hi-lo)/f<=5});
+  var min=Math.max(0,Math.floor(lo/step)*step),max=Math.ceil(hi/step)*step;if(max<=min)max=min+step;
+  var gw=iw/12,X=function(i){return L+gw*i+gw/2},Y=function(v){return T+ih-ih*(v-min)/(max-min)};
+  var svg='<svg class="chart curve" viewBox="0 0 '+W+" "+H+'" role="img" aria-label="'+(mode==="eur"?"Stromkosten":"Strompreis je kWh")+' nach Monat, ein Linienzug je Jahr">';
+  for(var t=min;t<=max+1e-9;t+=step)svg+='<line class="grid" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(t)+'" y2="'+Y(t)+'"/><text x="'+(L-6)+'" y="'+(Y(t)+4)+'" text-anchor="end">'+fmt(t)+"</text>";
+  for(var i=0;i<12;i++)svg+='<text x="'+X(i)+'" y="'+(H-6)+'" text-anchor="middle">'+(wide?MS[i]:MS[i].charAt(0))+"</text>";
+  svg+='<line class="cross" y1="'+T+'" y2="'+(T+ih)+'"/>';
+  var ends=[];
+  series.slice().reverse().forEach(function(s){
+    var d="",pen=false,dots="",last=null;
+    s.v.forEach(function(v,i){if(v==null){pen=false;return}d+=(pen?"L":"M")+X(i).toFixed(1)+" "+Y(v).toFixed(1);pen=true;last=i;dots+='<circle class="pt '+s.cls+'" cx="'+X(i)+'" cy="'+Y(v)+'" r="'+(wide?4.5:3.5)+'"/>'});
+    if(last==null)return;
+    svg+='<path class="ln '+s.cls+(s.latest?" latest":"")+'" d="'+d+'"/>'+dots;
+    ends.push({y:Y(s.v[last]),x:X(last),t:String(s.y)});
+  });
+  /* Jahreszahlen am Linienende, ohne sich zu überdecken */
+  ends.sort(function(a,b){return a.y-b.y});
+  ends.forEach(function(e,n){e.ly=e.y;if(n&&e.ly-ends[n-1].ly<14)e.ly=ends[n-1].ly+14;svg+='<text x="'+(W-2)+'" y="'+(e.ly+4)+'" text-anchor="end">'+e.t+"</text>"});
+  for(i=0;i<12;i++)svg+='<rect class="hit" data-m="'+i+'" data-x="'+X(i)+'" x="'+(L+gw*i)+'" y="'+T+'" width="'+gw+'" height="'+ih+'"/>';
+  return svg+"</svg>";
+}
+var curveData=null;
+function kostenKurve(k){
+  var years=[];Object.keys(k.monate).forEach(function(id){var y=parseId(id)[0];if(years.indexOf(y)<0)years.push(y)});
+  years.sort(function(a,b){return b-a});
+  var mode=kmode,unit=mode==="eur"?"€":"ct/kWh",dig=mode==="eur"?0:1;
+  var series=years.map(function(yy,n){var v=[];for(var m=1;m<=12;m++)v.push(priceVal(k.monate[rid(yy,m)],mode));return {y:yy,v:v,cls:yearCls(yy,years),latest:n===0}});
+  curveData={series:series,unit:unit,dig:dig};
+  var asc=series.slice().reverse();
+  var tiles=series.slice(0,3).reverse().map(function(s){
+    var lo=null,hi=null,n=0;
+    s.v.forEach(function(v,i){if(v==null)return;n++;if(lo==null||v<s.v[lo])lo=i;if(hi==null||v>s.v[hi])hi=i});
+    if(lo==null)return "";
+    return '<div class="tile"><span class="lbl">'+s.y+(n<12?" · "+n+" Monate":"")+'</span><span class="v">'+eur(s.v[lo],dig)+"–"+eur(s.v[hi],dig)+" <small>"+unit+'</small></span><span class="d">günstigster Monat '+MS[lo]+" · teuerster "+MS[hi]+"</span></div>";
+  }).join("");
+  var seg='<div class="seg mini" role="group" aria-label="Wert">'+[["ct","ct je kWh"],["eur","Betrag €"]].map(function(t){return '<button type="button" data-kmode="'+t[0]+'" aria-pressed="'+(t[0]===mode)+'">'+t[1]+"</button>"}).join("")+"</div>";
+  var h='<div class="tiles">'+tiles+"</div>";
+  h+='<div class="card chartcard"><div class="curvehead"><div class="legend">'+asc.map(function(s){return '<span><i class="yl '+s.cls+'"></i>'+s.y+"</span>"}).join("")+"</div>"+seg+"</div>"
+    +'<div class="curvewrap">'+curveSvg(series,mode)+'<div class="tip" hidden></div></div></div>';
+  h+='<div class="card tablecard"><div class="tablewrap"><table><thead><tr><th>Monat</th>'+asc.slice(-3).map(function(s){return "<th>"+s.y+"</th>"}).join("")+"<th>Ø</th></tr></thead><tbody>";
+  for(var i=0;i<12;i++){
+    var sum=0,n=0;asc.forEach(function(s){if(s.v[i]!=null){sum+=s.v[i];n++}});
+    h+="<tr><td>"+MONTHS[i]+"</td>"+asc.slice(-3).map(function(s){return s.v[i]==null?'<td class="na">–</td>':"<td>"+eur(s.v[i],dig)+"</td>"}).join("")+"<td>"+(n?eur(sum/n,dig):"–")+"</td></tr>";
+  }
+  h+='</tbody></table></div><div class="foot">'+(mode==="eur"?"Rechnungsbetrag je Monat, hängt auch vom Verbrauch ab.":"Preis je kWh = Rechnungsbetrag ÷ Verbrauch, mit Grundgebühr und MwSt.")+' Ø = Mittel der Jahre, die für den Monat vorliegen. <button type="button" class="link" data-kload>Kostendaten neu laden</button></div></div>';
+  return h;
+}
+function curveTip(hit){
+  var wrap=hit.closest(".curvewrap"),svg=wrap.querySelector("svg"),tip=wrap.querySelector(".tip"),cross=svg.querySelector(".cross"),i=+hit.dataset.m,x=+hit.dataset.x;
+  cross.setAttribute("x1",x);cross.setAttribute("x2",x);cross.style.visibility="visible";
+  tip.innerHTML="<b>"+MONTHS[i]+"</b>"+curveData.series.slice().reverse().map(function(s){return '<div><i class="'+s.cls+'"></i>'+s.y+": "+(s.v[i]==null?"–":eur(s.v[i],curveData.dig)+" "+curveData.unit)+"</div>"}).join("");
+  tip.hidden=false;
+  var px=x*svg.clientWidth/svg.viewBox.baseVal.width;
+  tip.style.left=Math.max(0,px+12+tip.offsetWidth>wrap.clientWidth?px-12-tip.offsetWidth:px+12)+"px";
+}
+function curveHide(){document.querySelectorAll(".curvewrap").forEach(function(w){w.querySelector(".tip").hidden=true;w.querySelector(".cross").style.visibility="hidden"})}
+["pointermove","pointerdown"].forEach(function(ev){document.addEventListener(ev,function(e){var h=e.target.closest&&e.target.closest("svg.curve .hit");if(h)curveTip(h);else if(e.pointerType==="mouse"||ev==="pointerdown")curveHide()})});
 function renderKosten(){
   var el=$("#view-kosten"),k=loadK(),msg=kmsg?'<div class="msg err">'+esc(kmsg)+"</div>":"";
   if(!k){el.innerHTML='<div class="app"><div class="card"><h2>Kosten</h2><p class="sub">Auf diesem Gerät sind noch keine Kostendaten. Lade einmal die Datei „energiekosten-kostendaten.json“ aus OneDrive, Ordner Apps/Energiekosten/Kosten. Die Werte bleiben in diesem Browser.</p><button class="btn" type="button" data-kload>Kostendaten laden</button>'+msg+"</div></div>";return}
-  var tabs=[["uebersicht","Übersicht"],["rechner","Tarifrechner"]];
+  var tabs=[["uebersicht","Übersicht"],["kurve","Preiskurve"],["rechner","Tarifrechner"]];
   var seg='<div class="seg" role="group" aria-label="Ansicht">'+tabs.map(function(t){return '<button type="button" data-kview="'+t[0]+'" aria-pressed="'+(t[0]===kview)+'">'+t[1]+"</button>"}).join("")+"</div>";
-  var o=kview==="uebersicht"?kostenOverview(k):null;
+  var o=kview==="uebersicht"?kostenOverview(k):kview==="kurve"?{head:"",body:kostenKurve(k)}:null;
   el.innerHTML='<div class="app"><div class="bar"><div class="row"><h2>Stromkosten</h2>'+(o?o.head:"")+"</div>"+seg+"</div>"+(o?o.body:kostenRechner(k))
    +(o?msg:'<div><button type="button" class="link" data-kload>Kostendaten neu laden</button>'+msg+"</div>")+"</div>";
 }
@@ -653,6 +730,7 @@ document.addEventListener("click",function(e){
   if(t.closest("[data-kload]")){$("#kfile").click();return}
   var v=t.closest("[data-kview]");if(v){kview=v.dataset.kview;renderKosten();return}
   var d=t.closest("[data-del]");if(d){var k=loadK();k.tarife.splice(+d.dataset.del,1);saveK(k);renderKosten();return}
+  var md=t.closest("[data-kmode]");if(md){kmode=md.dataset.kmode;renderKosten();return}
   if(t.closest("#a-add"))addTarif();
 });
 document.addEventListener("change",function(e){
