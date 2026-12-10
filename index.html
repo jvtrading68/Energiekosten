@@ -128,6 +128,13 @@ td .note{display:block;font-family:var(--f-body);font-weight:400;font-size:12px;
 tr.sum td{font-weight:600;border-top:2px solid var(--ink)}
 .cur-col{font-weight:500}
 .foot{font-size:12.5px;color:var(--muted)}
+.wtab{width:100%}
+.wzwei{display:flex;flex-direction:column;gap:20px}
+@media (min-width:900px){.wzwei{display:grid;grid-template-columns:1fr 1fr;gap:36px;align-items:start}}
+.wtab td{white-space:nowrap;font-size:14px}
+.wtab td:first-child{white-space:normal}
+.wtab tr.sum td{font-weight:600}
+@media (max-width:520px){.wtab td,.wtab th{font-size:12px;padding-left:4px;padding-right:0}}
 .tarif td{font-size:14px}
 .tarif td:first-child{padding-right:8px}
 .tarif td+td{white-space:nowrap;padding-left:8px}
@@ -642,12 +649,54 @@ async function importKosten(file){
     if(!n)throw new Error("format");
     var old=loadK(),own=old?old.tarife.filter(function(t){return t.own}):[];
     var tarife=(j.tarife||[]).map(cleanTarif).filter(Boolean).concat(own);
-    if(!saveK({steuer1:old?old.steuer1:undefined,steuer2:old?old.steuer2:undefined,stand:String(j.stand||""),monate:m,tarife:tarife,prognose:cleanPrognose(j.prognose),markt:cleanNums(j.markt)}))throw new Error("store");
+    if(!saveK({steuer1:old?old.steuer1:undefined,steuer2:old?old.steuer2:undefined,stand:String(j.stand||""),monate:m,tarife:tarife,prognose:cleanPrognose(j.prognose),markt:cleanNums(j.markt),wasser:cleanWasser(j.wasser)}))throw new Error("store");
     kmsg="";kyear=null;kkwh=null;
     var wn=j.notizen&&j.notizen.wasser||{};
     for(var wid in wn){var wr=readings[wid];if(wr&&wr.wnote===undefined&&typeof wn[wid]==="string"&&coll)await coll.doc(wid).set(Object.assign({},wr,{wnote:wn[wid],updatedAt:Date.now()}))}
   }catch(e){kmsg="Die Datei konnte nicht gelesen werden. Wähle die Datei „energiekosten-kostendaten.json“."}
   $("#kfile").value="";renderKosten();
+}
+var WFELDER=["m3","aussen","wasser","schmutz","gutschrift","nieder","wpreis","grund","spreis","npreis"];
+function cleanWasser(w){
+  if(!w||!w.jahre)return null;
+  var o={jahre:{},belege:[],hinweise:[]};
+  Object.keys(w.jahre).forEach(function(y){var v=w.jahre[y];if(/^\d{4}$/.test(y)&&v&&WFELDER.every(function(f){return isNum(v[f])})){var r={};WFELDER.forEach(function(f){r[f]=v[f]});o.jahre[y]=r}});
+  (Array.isArray(w.belege)?w.belege:[]).forEach(function(b){if(b&&/^\d{4}-\d{2}-\d{2}$/.test(b.datum)&&typeof b.text==="string")o.belege.push({datum:b.datum,text:b.text,betrag:isNum(b.betrag)?b.betrag:null})});
+  o.hinweise=(Array.isArray(w.hinweise)?w.hinweise:[]).filter(function(s){return typeof s==="string"});
+  return Object.keys(o.jahre).length?o:null;
+}
+/* Wasser und Abwasser: Jahreswerte aus den Abrechnungen */
+function wasserKosten(k){
+  var W=k.wasser;
+  if(!W)return '<div class="card"><p class="sub">Auf diesem Gerät fehlen noch die Wasserkosten. Lade die aktuelle Datei „energiekosten-kostendaten.json“ einmal neu.</p><div><button class="btn" type="button" data-kload>Kostendaten neu laden</button></div></div>';
+  var ys=Object.keys(W.jahre).sort(),y=ys[ys.length-1],V=W.jahre[y],P=W.jahre[ys[ys.length-2]];
+  function ges(v){return v.wasser+v.schmutz-v.gutschrift+v.nieder}
+  var h='<div class="tiles">'
+   +'<div class="tile"><span class="lbl">Jahr '+y+'</span><span class="v">'+eur(ges(V),0)+' <small>€</small></span><span class="d">Wasser und Abwasser'+(P?" · "+delta(ges(V),ges(P))+" zu "+ys[ys.length-2]:"")+"</span></div>"
+   +'<div class="tile"><span class="lbl">Ø je Monat</span><span class="v">'+eur(ges(V)/12,0)+' <small>€</small></span><span class="d">'+eur(V.m3,0)+" m³ im Jahr "+y+"</span></div>"
+   +'<div class="tile"><span class="lbl">Außenzähler '+y+'</span><span class="v">'+eur(V.gutschrift,0)+' <small>€</small></span><span class="d">Abwasser gespart bei '+eur(V.aussen,0)+" m³</span></div></div>";
+  function zeile(name,f,d,cls){return "<tr"+(cls?' class="'+cls+'"':"")+"><td>"+name+"</td>"+ys.map(function(yy){return "<td>"+eur(f(W.jahre[yy]),d)+"</td>"}).join("")+"</tr>"}
+  var kopf="<thead><tr><th></th>"+ys.map(function(yy){return "<th>"+yy+"</th>"}).join("")+"</tr></thead>";
+  h+='<div class="card"><div class="wzwei"><div class="tablewrap"><table class="wtab">'+kopf+"<tbody>"
+   +zeile("Verbrauch m³",function(v){return v.m3},0)
+   +zeile("davon Außenzähler",function(v){return v.aussen},0)
+   +zeile("Wasser €",function(v){return v.wasser},2)
+   +zeile("Schmutzwasser €",function(v){return v.schmutz},2)
+   +zeile("Gutschrift Garten €",function(v){return -v.gutschrift},2)
+   +zeile("Regenwasser €",function(v){return v.nieder},2)
+   +zeile("Gesamt €",ges,2,"sum")+"</tbody></table></div>"
+   +'<div class="tablewrap"><table class="wtab">'+kopf+"<tbody>"
+   +zeile("Wasser €/m³",function(v){return v.wpreis},2)
+   +zeile("Grundpreis €/Jahr",function(v){return v.grund},0)
+   +zeile("Schmutzwasser €/m³",function(v){return v.spreis},2)
+   +zeile("Regenwasser €/m²",function(v){return v.npreis},2)+"</tbody></table></div></div>"
+   +'<div class="foot">Beträge wie abgerechnet, Wasser mit 7 % MwSt., Abwasser ohne MwSt. Preise netto.</div></div>';
+  var a=readings[(+y)+"-12"],letzte=ids().filter(function(id){return parseId(id)[0]===+y+1&&readings[id].wasser!=null}).sort().pop();
+  var stand=a&&a.wasser!=null&&letzte?"<p class=\"sub\">"+(+y+1)+" bis "+MONTHS[parseId(letzte)[1]-1]+": "+eur(readings[letzte].wasser-a.wasser,0)+" m³ laut deinen Zählerständen.</p>":"";
+  h+='<div class="card"><h2>Abrechnungen</h2>'+stand+'<div class="tablewrap"><table class="wtab"><thead><tr><th>Datum und Beleg</th><th>Ergebnis</th></tr></thead><tbody>'
+   +W.belege.slice().sort(function(p,q){return p.datum<q.datum?1:-1}).map(function(b){var d=b.datum.split("-");return "<tr><td>"+d[2]+"."+d[1]+"."+d[0]+" · "+esc(b.text)+"</td><td>"+(b.betrag==null?"–":(b.betrag<0?"Guthaben ":"Nachzahlung ")+eur(Math.abs(b.betrag),2)+" €")+"</td></tr>"}).join("")
+   +"</tbody></table></div>"+W.hinweise.map(function(s){return '<div class="foot">'+esc(s)+"</div>"}).join("")+"</div>";
+  return h;
 }
 function last12(k){
   var l=Object.keys(k.monate).sort().slice(-12),o={eur:0,kwh:0,grund:0,n:l.length,von:l[0],bis:l[l.length-1]};
@@ -815,10 +864,10 @@ function curveHide(){document.querySelectorAll(".curvewrap").forEach(function(w)
 function renderKosten(){
   var el=$("#view-kosten"),k=loadK(),msg=kmsg?'<div class="msg err">'+esc(kmsg)+"</div>":"";
   if(!k){el.innerHTML='<div class="app"><div class="card"><h2>Kosten</h2><p class="sub">Auf diesem Gerät sind noch keine Kostendaten. Lade einmal die Datei „energiekosten-kostendaten.json“ aus OneDrive, Ordner Apps/Energiekosten/Kosten. Die Werte bleiben in diesem Browser.</p><button class="btn" type="button" data-kload>Kostendaten laden</button>'+msg+"</div></div>";return}
-  var tabs=[["uebersicht","Übersicht"],["kurve","Preiskurve"],["rechner","Tarifrechner"]];
+  var tabs=[["uebersicht","Übersicht"],["kurve","Preiskurve"],["rechner","Tarifrechner"],["wasser","Wasser"]];
   var seg='<div class="seg" role="group" aria-label="Ansicht">'+tabs.map(function(t){return '<button type="button" data-kview="'+t[0]+'" aria-pressed="'+(t[0]===kview)+'">'+t[1]+"</button>"}).join("")+"</div>";
-  var o=kview==="uebersicht"?kostenOverview(k):kview==="kurve"?{head:"",body:kostenKurve(k)}:null;
-  el.innerHTML='<div class="app"><div class="bar"><div class="row"><h2>Stromkosten</h2>'+(o?o.head:"")+"</div>"+seg+"</div>"+(o?o.body:kostenRechner(k))
+  var o=kview==="uebersicht"?kostenOverview(k):kview==="kurve"?{head:"",body:kostenKurve(k)}:kview==="wasser"?{head:"",body:wasserKosten(k)+'<div><button type="button" class="link" data-kload>Kostendaten neu laden</button></div>'}:null;
+  el.innerHTML='<div class="app"><div class="bar"><div class="row"><h2>'+(kview==="wasser"?"Wasserkosten":"Stromkosten")+'</h2>'+(o?o.head:"")+"</div>"+seg+"</div>"+(o?o.body:kostenRechner(k))
    +(o?msg:'<div><button type="button" class="link" data-kload>Kostendaten neu laden</button>'+msg+"</div>")+"</div>";
 }
 document.addEventListener("click",function(e){
