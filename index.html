@@ -134,7 +134,7 @@ tr.sum td{font-weight:600;border-top:2px solid var(--ink)}
 .wtab td{white-space:nowrap;font-size:14px}
 .wtab td:first-child{white-space:normal}
 .wtab tr.sum td{font-weight:600}
-@media (max-width:520px){.wtab td,.wtab th{font-size:12px;padding-left:4px;padding-right:0}}
+@media (max-width:520px){.wtab td,.wtab th,.wtab td:first-child{font-size:11px;padding-left:3px;padding-right:0}.wtab th{letter-spacing:0}}
 .tarif td{font-size:14px}
 .tarif td:first-child{padding-right:8px}
 .tarif td+td{white-space:nowrap;padding-left:8px}
@@ -669,10 +669,10 @@ function cleanWasser(w){
 function wasserKosten(k){
   var W=k.wasser;
   if(!W)return '<div class="card"><p class="sub">Auf diesem Gerät fehlen noch die Wasserkosten. Lade die aktuelle Datei „energiekosten-kostendaten.json“ einmal neu.</p><div><button class="btn" type="button" data-kload>Kostendaten neu laden</button></div></div>';
-  var ys=Object.keys(W.jahre).sort(),y=ys[ys.length-1],V=W.jahre[y],P=W.jahre[ys[ys.length-2]];
+  var ys=Object.keys(W.jahre).sort().reverse(),y=ys[0],V=W.jahre[y],P=W.jahre[ys[1]];
   function ges(v){return v.wasser+v.schmutz-v.gutschrift+v.nieder}
   var h='<div class="tiles">'
-   +'<div class="tile"><span class="lbl">Jahr '+y+'</span><span class="v">'+eur(ges(V),0)+' <small>€</small></span><span class="d">Wasser und Abwasser'+(P?" · "+delta(ges(V),ges(P))+" zu "+ys[ys.length-2]:"")+"</span></div>"
+   +'<div class="tile"><span class="lbl">Jahr '+y+'</span><span class="v">'+eur(ges(V),0)+' <small>€</small></span><span class="d">Wasser und Abwasser'+(P?" · "+delta(ges(V),ges(P))+" zu "+ys[1]:"")+"</span></div>"
    +'<div class="tile"><span class="lbl">Ø je Monat</span><span class="v">'+eur(ges(V)/12,0)+' <small>€</small></span><span class="d">'+eur(V.m3,0)+" m³ im Jahr "+y+"</span></div>"
    +'<div class="tile"><span class="lbl">Außenzähler '+y+'</span><span class="v">'+eur(V.gutschrift,0)+' <small>€</small></span><span class="d">Abwasser gespart bei '+eur(V.aussen,0)+" m³</span></div></div>";
   function zeile(name,f,d,cls){return "<tr"+(cls?' class="'+cls+'"':"")+"><td>"+name+"</td>"+ys.map(function(yy){return "<td>"+eur(f(W.jahre[yy]),d)+"</td>"}).join("")+"</tr>"}
