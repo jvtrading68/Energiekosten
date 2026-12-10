@@ -195,7 +195,8 @@ svg.chart .hit{fill:transparent}
   #formCard .inwrap input{height:46px;font-size:20px;padding:0 44px 0 12px}
   #formCard .inwrap .unit{right:10px;font-size:12px}
   #formCard .hint{flex-direction:column;gap:0}
-  #formCard>#noteField{grid-column:1/4}
+  #formCard>#noteField{grid-column:1/3}
+  #formCard>#wnoteField{grid-column:3}
   #formCard input.note{height:44px}
   #formCard>#save{grid-column:4;height:44px;align-self:end}
   #formCard>#del{height:36px;justify-self:end;width:auto;padding:0 16px}
@@ -295,8 +296,12 @@ svg.chart .hit{fill:transparent}
         </div>
 
         <div class="field" id="noteField">
-          <label for="f-note">Notiz (optional)</label>
+          <label for="f-note">Notiz Strom (optional)</label>
           <input id="f-note" class="note" type="text" autocomplete="off" placeholder="z. B. Heizung auf Dachboden, Auto geladen">
+        </div>
+        <div class="field" id="wnoteField">
+          <label for="f-wnote">Notiz Wasser (optional)</label>
+          <input id="f-wnote" class="note" type="text" autocomplete="off" placeholder="z. B. Pool befüllt">
         </div>
 
         <button class="btn" id="save" type="button">Speichern</button>
@@ -424,7 +429,7 @@ function buildPeriods(){
 function populate(){
   var r=readings[period]||{};
   FIELDS.forEach(function(f){var v=r[f.k];$("#f-"+f.k).value=typeof v==="number"?String(v).replace(".",","):""});
-  $("#f-note").value=r.note||"";
+  $("#f-note").value=r.note||"";$("#f-wnote").value=r.wnote||"";
   $("#del").hidden=!readings[period];
   $("#del").textContent="Eintrag löschen";$("#del").classList.remove("confirm");delArmed=null;
   $("#save").textContent=readings[period]?"Änderungen speichern":"Speichern";
@@ -464,7 +469,7 @@ async function save(){
   if(bad){setMsg("Bitte nur Zahlen eingeben, zum Beispiel 17357 oder 287,3.","err");return}
   if(!any){setMsg("Bitte mindestens einen Zählerstand eingeben.","err");return}
   var p=parseId(period);
-  data.year=p[0];data.month=p[1];data.note=$("#f-note").value.trim();data.updatedAt=Date.now();
+  data.year=p[0];data.month=p[1];data.note=$("#f-note").value.trim();data.wnote=$("#f-wnote").value.trim();data.updatedAt=Date.now();
   var btn=$("#save");btn.disabled=true;setMsg("");
   try{await coll.doc(period).set(data);setMsg("Gespeichert: "+lbl(period)+". Bitte jetzt die Sicherung erneuern (Hinweis oben).","ok");setTimeout(function(){var n=$("#bnote");if(n&&!n.hidden)n.scrollIntoView({behavior:"smooth",block:"start"})},350)}
   catch(e){setMsg("Speichern hat nicht geklappt ("+(e&&e.code?e.code:"Fehler")+"). Bitte noch einmal versuchen.","err")}
@@ -492,7 +497,7 @@ function renderEntries(){
     return '<button type="button" class="entry" data-id="'+id+'"><div class="top"><span class="m">'+lbl(id)+'</span><span class="edit">Bearbeiten</span></div>'
       +'<div class="raw">Stand: '+raw.join(" · ")+"</div>"
       +(use.length?'<div class="use">Verbrauch: '+use.join(" · ")+"</div>":"")
-      +(r.note?'<div class="nt">'+esc(r.note)+"</div>":"")+"</button>";
+      +(r.note?'<div class="nt">'+esc(r.note)+"</div>":"")+(r.wnote?'<div class="nt">Wasser: '+esc(r.wnote)+"</div>":"")+"</button>";
   }).join("");
 }
 
@@ -554,7 +559,7 @@ function renderView(kind){
   html+='<div class="card chartcard"><div class="legend"><span><i class="leg-cur"></i>'+y+'</span><span><i class="leg-prev"></i>'+py+"</span><span>"+unit+" pro Monat</span></div>"+chart(cur,prev,dig)+"</div>";
   html+='<div class="card tablecard"><div class="tablewrap"><table><thead><tr><th>Monat</th><th>'+y+"</th><th>"+py+"</th><th>Ø</th></tr></thead><tbody>";
   for(i=0;i<12;i++){
-    var r=readings[rid(y,i+1)],note=r&&r.note?'<span class="note">'+esc(r.note)+"</span>":"";
+    var r=readings[rid(y,i+1)],nt=r&&(kind==="wasser"?r.wnote:r.note),note=nt?'<span class="note">'+esc(nt)+"</span>":"";
     var c=function(v){return v==null?'<td class="na">–</td>':"<td>"+fmt(v,dig)+"</td>"};
     html+="<tr><td>"+MONTHS[i]+note+"</td>"+(cur[i]==null?'<td class="na">–</td>':'<td class="cur-col">'+fmt(cur[i],dig)+"</td>")+c(prev[i])+c(avg[i]==null?null:avg[i])+"</tr>";
   }
@@ -588,6 +593,8 @@ async function importKosten(file){
     var tarife=(j.tarife||[]).map(cleanTarif).filter(Boolean).concat(own);
     if(!saveK({stand:String(j.stand||""),monate:m,tarife:tarife}))throw new Error("store");
     kmsg="";kyear=null;kkwh=null;
+    var wn=j.notizen&&j.notizen.wasser||{};
+    for(var wid in wn){var wr=readings[wid];if(wr&&wr.wnote===undefined&&typeof wn[wid]==="string"&&coll)await coll.doc(wid).set(Object.assign({},wr,{wnote:wn[wid],updatedAt:Date.now()}))}
   }catch(e){kmsg="Die Datei konnte nicht gelesen werden. Wähle die Datei „energiekosten-kostendaten.json“."}
   $("#kfile").value="";renderKosten();
 }
@@ -750,8 +757,8 @@ async function exportXlsx(){
   var out=$("#exmsg");out.className="msg";out.textContent="";
   if(!downloads||!window.XLSX){out.className="msg err";out.textContent="Der Excel-Export konnte nicht geladen werden. Prüfe die Internetverbindung und lade die Seite neu.";return}
   var wb=XLSX.utils.book_new(),i,y;
-  var stands=[["Monat","Normal (kWh)","HT (kWh)","NT (kWh)","Wasser (m³)","Notiz"]];
-  ids().forEach(function(id){var r=readings[id];stands.push([lbl(id),r.normal==null?"":r.normal,r.ht==null?"":r.ht,r.nt==null?"":r.nt,r.wasser==null?"":r.wasser,r.note||""])});
+  var stands=[["Monat","Normal (kWh)","HT (kWh)","NT (kWh)","Wasser (m³)","Notiz Strom","Notiz Wasser"]];
+  ids().forEach(function(id){var r=readings[id];stands.push([lbl(id),r.normal==null?"":r.normal,r.ht==null?"":r.ht,r.nt==null?"":r.nt,r.wasser==null?"":r.wasser,r.note||"",r.wnote||""])});
   var strom=[["Jahr","Monat","Normal (kWh)","HT (kWh)","NT (kWh)","HT + NT (kWh)","Notiz"]];
   allYears("normal").slice().reverse().forEach(function(yy){
     for(i=1;i<=12;i++){
@@ -761,11 +768,11 @@ async function exportXlsx(){
       strom.push([yy,MONTHS[i-1],n==null?"":n,h==null?"":h,t==null?"":t,(h==null||t==null)?"":rnd(h+t),r&&r.note?r.note:""]);
     }
   });
-  var wasser=[["Jahr","Monat","Wasser (m³)"]];
+  var wasser=[["Jahr","Monat","Wasser (m³)","Notiz"]];
   allYears("wasser").slice().reverse().forEach(function(yy){
-    for(i=1;i<=12;i++){var w=cons("wasser",yy,i);if(w!=null)wasser.push([yy,MONTHS[i-1],w])}
+    for(i=1;i<=12;i++){var w=cons("wasser",yy,i);if(w!=null){var wr=readings[rid(yy,i)];wasser.push([yy,MONTHS[i-1],w,wr&&wr.wnote?wr.wnote:""])}}
   });
-  [["Zählerstände",stands,[14,14,12,12,12,36]],["Strom",strom,[8,12,14,12,12,14,36]],["Wasser",wasser,[8,12,12]]].forEach(function(s){
+  [["Zählerstände",stands,[14,14,12,12,12,36,36]],["Strom",strom,[8,12,14,12,12,14,36]],["Wasser",wasser,[8,12,12,36]]].forEach(function(s){
     var ws=XLSX.utils.aoa_to_sheet(s[1]);ws["!cols"]=s[2].map(function(w){return {wch:w}});
     XLSX.utils.book_append_sheet(wb,ws,s[0]);
   });
@@ -815,7 +822,7 @@ async function importJson(file){
     if(!coll)throw new Error("store");
     for(var id in rs){
       if(!/^\d{4}-\d{2}$/.test(id))continue;
-      var r=rs[id],o={year:+id.slice(0,4),month:+id.slice(5),note:typeof r.note==="string"?r.note:"",updatedAt:Date.now()};
+      var r=rs[id],o={year:+id.slice(0,4),month:+id.slice(5),note:typeof r.note==="string"?r.note:"",wnote:typeof r.wnote==="string"?r.wnote:"",updatedAt:Date.now()};
       var any=false;
       FIELDS.forEach(function(f){var v=r[f.k];o[f.k]=(typeof v==="number"&&isFinite(v))?v:null;if(o[f.k]!=null)any=true});
       if(any){await coll.doc(id).set(o);n++}
