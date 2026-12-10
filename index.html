@@ -140,32 +140,45 @@ nav button[aria-current="page"]{color:var(--accent);background:var(--field)}
 /* Laptop/PC: breite Ansicht. Nur mit Maus/Trackpad, iPhone und iPad bleiben wie bisher. */
 @media (min-width:900px) and (pointer:fine){
   body{font-size:16px;padding:16px 32px 20px}
-  .app{max-width:1200px;width:100%;gap:12px}
+  .app{max-width:1520px;width:100%;gap:12px}
   header.brand{min-height:56px;padding-right:380px}
   .card{padding:22px}
-  nav{position:absolute;top:16px;bottom:auto;left:auto;right:max(32px,calc((100% - 1200px) / 2));width:360px;padding:5px;border:1px solid var(--line);border-radius:14px}
+  nav{position:absolute;top:16px;bottom:auto;left:auto;right:max(32px,calc((100% - 1520px) / 2));width:360px;padding:5px;border:1px solid var(--line);border-radius:14px}
   nav button{flex-direction:row;gap:8px;height:44px;font-size:14px}
   nav button svg{width:18px;height:18px}
   nav button:hover,.seg button:hover,.entry:hover .edit,.btn.ghost:hover{color:var(--accent)}
   .seg button[aria-pressed="true"]:hover{color:var(--bg)}
 
-  #view-erfassen>.app{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;align-items:start}
+  #view-erfassen>.app{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;align-items:start}
+  #view-erfassen .card{padding:14px 20px;gap:10px}
+  #view-erfassen h2{font-size:17px}
   #bnote{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between}
-  #bnote .btn{width:auto;padding:0 22px;height:44px;flex:none}
-  #formCard{grid-column:1;grid-row:2}
-  #exportCard{grid-column:1;grid-row:3}
-  #entriesCard{grid-column:2;grid-row:2/span 2}
-  #formCard .group{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 14px}
-  #formCard .group>.lbl{grid-column:1/-1}
-  #formCard .hint{flex-direction:column}
-  #formCard .btn{align-self:flex-start;width:auto;min-width:240px;padding:0 24px}
-
+  #view-erfassen #bnote{padding:8px 20px}
+  #bnote .btn{width:auto;padding:0 20px;height:38px;font-size:14px;flex:none}
+  #formCard{grid-column:1;grid-row:2;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:14px}
+  #formCard>*{grid-column:1/-1}
+  #periodField{display:grid;grid-template-columns:230px minmax(0,1fr);column-gap:14px;align-items:center}
+  #periodField>label{grid-column:1/-1}
+  #formCard select{height:42px}
+  #formCard>#gStrom{grid-column:1/4;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 14px;align-content:start}
+  #gStrom>.lbl{grid-column:1/-1}
+  #formCard>#gWasser{grid-column:4;gap:8px;align-content:start;justify-content:flex-start}
+  #formCard .inwrap input{height:46px;font-size:20px;padding:0 44px 0 12px}
+  #formCard .inwrap .unit{right:10px;font-size:12px}
+  #formCard .hint{flex-direction:column;gap:0}
+  #formCard>#noteField{grid-column:1/4}
+  #formCard input.note{height:44px}
+  #formCard>#save{grid-column:4;height:44px;align-self:end}
+  #formCard>#del{height:36px;justify-self:end;width:auto;padding:0 16px}
   #formCard .msg:empty{display:none}
-  #exportCard{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  #exportCard{grid-column:1;grid-row:3;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
   #exportCard>h2,#exportCard>p,#exportCard>.msg{grid-column:1/-1}
-  #exportCard .btn{height:44px;font-size:14px;font-weight:500;letter-spacing:normal;text-transform:none}
+  #exportCard>p{font-size:13px}
+  #exportCard .btn{height:40px;font-size:14px;font-weight:500;letter-spacing:normal;text-transform:none}
   #exportCard .msg:empty{display:none}
-  .entries{max-height:640px;overflow-y:auto;padding-right:10px}
+  #entriesCard{grid-column:2;grid-row:2/span 2}
+  .entries{max-height:max(300px,calc(100vh - 250px));overflow-y:auto;padding-right:10px}
+  .entry{padding:8px 0;gap:1px}
   #view-strom>.app,#view-wasser>.app{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:start}
   .view>.app>*{grid-column:1/-1}
   #view-strom>.app>.chartcard,#view-wasser>.app>.chartcard{grid-column:1}
@@ -176,7 +189,8 @@ nav button[aria-current="page"]{color:var(--accent);background:var(--field)}
   .tile .v{font-size:24px}
   .chartcard,.tablecard{padding:14px 20px;gap:10px}
   .tablecard th{padding-bottom:5px}
-  .tablecard td{padding:4px 0;line-height:1.35}
+  .tablecard td{padding:clamp(3px,calc((100vh - 660px) / 27 + 3px),12px) 0;line-height:1.35}
+  #view-strom>.app>.chartcard,#view-wasser>.app>.chartcard{align-self:stretch}
   .tablecard td .note{display:inline;margin-left:10px;max-width:none}
   svg.chart text{font-size:12px}
 }
@@ -201,13 +215,13 @@ nav button[aria-current="page"]{color:var(--accent);background:var(--field)}
         <button class="btn" id="bnoteBtn" type="button">Sicherung speichern</button>
       </div>
       <div class="card" id="formCard">
-        <div class="field">
+        <div class="field" id="periodField">
           <label for="period">Monat</label>
           <select id="period"></select>
           <div class="hint" id="periodHint">Stand zum Monatsende, also beim Ablesen um den Monatswechsel.</div>
         </div>
 
-        <div class="group">
+        <div class="group" id="gStrom">
           <div class="lbl"><span class="dot s"></span>Strom</div>
           <div class="field">
             <label for="f-normal">Normal</label>
@@ -226,7 +240,7 @@ nav button[aria-current="page"]{color:var(--accent);background:var(--field)}
           </div>
         </div>
 
-        <div class="group">
+        <div class="group" id="gWasser">
           <div class="lbl"><span class="dot w"></span>Wasser</div>
           <div class="field">
             <label for="f-wasser">Zählerstand</label>
@@ -235,7 +249,7 @@ nav button[aria-current="page"]{color:var(--accent);background:var(--field)}
           </div>
         </div>
 
-        <div class="field">
+        <div class="field" id="noteField">
           <label for="f-note">Notiz (optional)</label>
           <input id="f-note" class="note" type="text" autocomplete="off" placeholder="z. B. Heizung auf Dachboden, Auto geladen">
         </div>
@@ -442,11 +456,16 @@ function niceMax(v){
   var step=pow*[1,2,2.5,5,10].find(function(f){return pow*f*4>=v});
   return {step:step,max:step*Math.ceil(v/step)};
 }
+function chartSize(){
+  var inner=Math.min(1520,document.documentElement.clientWidth-64);
+  var w=Math.round((inner-12)*1.35/2.35-42),h=Math.round(Math.min(window.innerHeight-295,w*.75));
+  return {w:Math.max(420,w),h:Math.max(280,h)};
+}
 function chart(cur,prev,dig){
-  var wide=WIDE.matches,W=wide?720:360,H=wide?370:190,L=wide?48:38,R=6,T=10,B=wide?26:22,iw=W-L-R,ih=H-T-B;
+  var wide=WIDE.matches,W=wide?chartSize().w:360,H=wide?chartSize().h:190,L=wide?48:38,R=6,T=10,B=wide?26:22,iw=W-L-R,ih=H-T-B;
   var vals=cur.concat(prev).filter(function(v){return v!=null});
   var sc=niceMax(Math.max.apply(null,vals.length?vals:[0]));
-  var gw=iw/12,bw=Math.min(wide?20:10,gw*.36),svg='<svg class="chart" viewBox="0 0 '+W+" "+H+'" role="img" aria-label="Monatsverbrauch im Vergleich zum Vorjahr">';
+  var gw=iw/12,bw=Math.min(wide?28:10,gw*.36),svg='<svg class="chart" viewBox="0 0 '+W+" "+H+'" role="img" aria-label="Monatsverbrauch im Vergleich zum Vorjahr">';
   for(var t=0;t<=sc.max+1e-9;t+=sc.step){
     var y=T+ih-ih*t/sc.max;
     svg+='<line class="grid" x1="'+L+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'"/><text x="'+(L-6)+'" y="'+(y+3)+'" text-anchor="end">'+fmt(t,sc.step<1?1:0)+"</text>";
@@ -634,6 +653,7 @@ $("#save").addEventListener("click",save);
 $("#del").addEventListener("click",del);
 window.addEventListener("hashchange",showTab);
 WIDE.addEventListener("change",renderViews);
+var rsz;window.addEventListener("resize",function(){if(!WIDE.matches)return;clearTimeout(rsz);rsz=setTimeout(renderViews,150)});
 
 showTab();
 buildPeriods();
